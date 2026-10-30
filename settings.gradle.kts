@@ -14,4 +14,6 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "WatchMyMoney"
-include(":app")
+include(":core-model")
+include(":phone")
+include(":wear")

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchmymoney.data.SalaryRepositoryTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-10-22T08:07:58" hostname="DESKTOP-2U3LHI5" time="0.192">
+  <properties/>
+  <testcase name="testUpdateConfigBulk" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.151"/>
+  <testcase name="testDefaultValues" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.004"/>
+  <testcase name="testUpdateResetHour" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.007"/>
+  <testcase name="testUpdateCurrencySymbol" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.005"/>
+  <testcase name="testUpdateAnnualSalary" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.006"/>
+  <testcase name="testUpdateConfigPartial" classname="com.watchmymoney.data.SalaryRepositoryTest" time="0.019"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

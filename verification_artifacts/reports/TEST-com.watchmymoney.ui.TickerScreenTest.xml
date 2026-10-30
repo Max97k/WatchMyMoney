@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchmymoney.ui.TickerScreenTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-10-22T08:08:00" hostname="DESKTOP-2U3LHI5" time="0.228">
+  <properties/>
+  <testcase name="testTickerCustomResetHour" classname="com.watchmymoney.ui.TickerScreenTest" time="0.068"/>
+  <testcase name="testInitialZeroState" classname="com.watchmymoney.ui.TickerScreenTest" time="0.039"/>
+  <testcase name="testIntegerAndDecimalSplitDisplay" classname="com.watchmymoney.ui.TickerScreenTest" time="0.037"/>
+  <testcase name="testEditButtonClickResets" classname="com.watchmymoney.ui.TickerScreenTest" time="0.039"/>
+  <testcase name="testRealTimeTickerAnimationLoop" classname="com.watchmymoney.ui.TickerScreenTest" time="0.045"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

@@ -4,6 +4,22 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      track:
+        description: 'Target track (internalsharing, wear:internal, wear:beta, wear:production)'
+        required: true
+        default: 'internalsharing'
+        type: choice
+        options:
+          - internalsharing
+          - wear:internal
+          - wear:beta
+          - wear:production
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   build-and-deploy:
@@ -39,13 +55,13 @@ jobs:
         run: chmod +x ./gradlew
 
       - name: Build Release App Bundle
-        run: ./gradlew bundleRelease
+        run: ./gradlew :wear:bundleRelease
 
       - name: Sign Android Release
         uses: r0adkll/sign-android-release@v1
         id: sign_app
         with:
-          releaseDirectory: app/build/outputs/bundle/release
+          releaseDirectory: wear/build/outputs/bundle/release
           signingKeyBase64: ${{ secrets.KEYSTORE_BASE64 }}
           alias: ${{ secrets.KEY_ALIAS }}
           keyStorePassword: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -58,10 +74,26 @@ jobs:
           path: ${{ steps.sign_app.outputs.signedReleaseFile }}
           if-no-files-found: warn
 
+      # Authenticate to Google Cloud via Workload Identity Federation (Keyless)
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: 'projects/1066939756459/locations/global/workloadIdentityPools/github-actions-pool/providers/github-actions-provider'
+          service_account: 'play-store@my-project-play-store-490116.iam.gserviceaccount.com'
+
       - name: Upload to Google Play
+        id: play_upload
         uses: r0adkll/upload-google-play@v1
         with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
           packageName: com.watchmymoney
           releaseFiles: ${{ steps.sign_app.outputs.signedReleaseFile }}
-          track: wear:internal
+          track: ${{ github.event.inputs.track || 'internalsharing' }}
+
+      - name: Display Internal App Sharing URL
+        if: ${{ steps.play_upload.outputs.internalSharingDownloadUrl != '' }}
+        run: |
+          echo "### 🚀 Google Play Internal App Sharing Link" >> $GITHUB_STEP_SUMMARY
+          echo "Download URL: ${{ steps.play_upload.outputs.internalSharingDownloadUrl }}" >> $GITHUB_STEP_SUMMARY
+          echo "Internal App Sharing Download URL: ${{ steps.play_upload.outputs.internalSharingDownloadUrl }}"

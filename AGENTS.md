@@ -29,15 +29,18 @@ The application follows modern Android Clean Architecture and reactive MVVM prin
 ### 1.3 Key File & Directory Map
 | Path | Purpose / Description |
 |---|---|
-| `app/build.gradle.kts` | Application module build configuration, SDK levels (minSdk 30, targetSdk 34), and dependencies |
-| `gradle/libs.versions.toml` | Gradle Version Catalog managing Kotlin, Compose, Wear OS, and test library versions |
-| `app/src/main/AndroidManifest.xml` | Wear OS standalone declaration, complication service provider filters, and launcher intent |
-| `app/src/main/java/com/watchmymoney/MainActivity.kt` | Root Activity hosting the Wear OS Compose theme and navigation |
-| `app/src/main/java/com/watchmymoney/ui/` | Wear OS Jetpack Compose screens (`MainScreen.kt`, `OnboardingScreen.kt`, `TickerScreen.kt`) |
-| `app/src/main/java/com/watchmymoney/complication/` | `SalaryComplicationService.kt` complication data source provider |
-| `app/src/main/java/com/watchmymoney/data/` | `SalaryRepository.kt` DataStore persistence layer |
-| `app/src/main/java/com/watchmymoney/logic/` | `SalaryCalculator.kt` and `TimeProvider.kt` calculation logic |
-| `app/src/test/java/com/watchmymoney/` | Robolectric, JUnit 4, and Compose UI test suite (`SalaryCalculatorTest.kt`, `OnboardingScreenTest.kt`, etc.) |
+| `settings.gradle.kts` | Multi-module configuration (`:core-model`, `:phone`, `:wear`) |
+| `gradle/libs.versions.toml` | Version catalog managing dependencies across all modules |
+| `core-model/` | Shared immutable data contracts (`PortfolioSnapshotDto.kt`) and sync constants |
+| `phone/` | Companion Android mobile application (Room DB, WorkManager, Glance widget, UI) |
+| `wear/build.gradle.kts` | Wear OS application module build configuration and dependencies |
+| `wear/src/main/AndroidManifest.xml` | Wear OS standalone declaration and service providers |
+| `wear/src/main/java/com/watchmymoney/MainActivity.kt` | Root Activity hosting the Wear OS Compose theme |
+| `wear/src/main/java/com/watchmymoney/ui/` | Wear OS Jetpack Compose screens (`MainScreen.kt`, `OnboardingScreen.kt`, `TickerScreen.kt`) |
+| `wear/src/main/java/com/watchmymoney/complication/` | Complication data source providers (`SalaryComplicationService.kt`, `PortfolioComplicationService.kt`) |
+| `wear/src/main/java/com/watchmymoney/data/` | DataStore persistence layer (`SalaryRepository.kt`, `PortfolioRepository.kt`) |
+| `wear/src/main/java/com/watchmymoney/logic/` | Salary and time calculation logic (`SalaryCalculator.kt`, `TimeProvider.kt`) |
+| `wear/src/test/java/com/watchmymoney/` | Robolectric, JUnit 4, and Compose UI test suite |
 | `TEST_INFRA.md` | Testing strategy and feature coverage documentation |
 | `.github/workflows/deploy-play-store.yml` | Automated Google Play Store deployment CI/CD workflow |
 
@@ -59,7 +62,10 @@ The application follows modern Android Clean Architecture and reactive MVVM prin
 ./gradlew assembleRelease
 
 # Build Release App Bundle (AAB for Google Play Store)
-./gradlew bundleRelease
+./gradlew :wear:bundleRelease
+
+# Fast Upload to Google Play Internal App Sharing (Instant QA install link)
+python scripts/upload_internal_sharing.py
 ``````
 
 ### 2.3 Verification & Testing Suite

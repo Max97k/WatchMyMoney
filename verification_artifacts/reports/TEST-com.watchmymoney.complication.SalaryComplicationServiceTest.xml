@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchmymoney.complication.SalaryComplicationServiceTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-10-22T08:07:56" hostname="DESKTOP-2U3LHI5" time="2.272">
+  <properties/>
+  <testcase name="testLongTextComplicationFormatting" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="2.134"/>
+  <testcase name="testGoalProgressComplicationFormatting" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="0.037"/>
+  <testcase name="testRangedValueComplicationFormatting" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="0.031"/>
+  <testcase name="testStaticPreviewData" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="0.021"/>
+  <testcase name="testShortTextComplicationFormatting" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="0.026"/>
+  <testcase name="testTapActionIntentTargetAndFlags" classname="com.watchmymoney.complication.SalaryComplicationServiceTest" time="0.023"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

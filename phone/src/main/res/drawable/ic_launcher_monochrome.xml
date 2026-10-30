@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 1. Active 240-deg Workday Progress Arc along Watch Bezel -->
+    <path
+        android:pathData="M54,23.5 A30.5,30.5 0 1,1 27.59,69.25"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- 2. Cardinal Watch Hour Tick Marks -->
+    <path
+        android:pathData="M54,29.5 L54,26.8 M78.5,54 L81.2,54 M54,78.5 L54,81.2 M29.5,54 L26.8,54"
+        android:strokeWidth="2.4"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- 3. Rising Wealth Bars (Subtle Tonal Silhouette) -->
+    <path
+        android:pathData="M41.25,58.75 L41.25,65.25 M49.75,52.75 L49.75,65.25 M58.25,46.75 L58.25,65.25 M66.75,40.75 L66.75,65.25"
+        android:strokeWidth="5.5"
+        android:strokeColor="#FFFFFF"
+        android:strokeAlpha="0.35"
+        android:strokeLineCap="round" />
+
+    <!-- 4. Dynamic Upward Trend Line / Chronograph Hands -->
+    <path
+        android:pathData="M35.5,61.5 L46.5,51.5 L54,56.5 L69,39"
+        android:strokeWidth="4.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M59.5,38.5 L69.5,38.5 L69.5,48.5"
+        android:strokeWidth="4.8"
+        android:strokeColor="#FFFFFF"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- 5. Watch Center Pivot Pin -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,56.5m-3.6,0a3.6,3.6 0 1,1 7.2,0a3.6,3.6 0 1,1 -7.2,0" />
+</vector>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.watchmymoney.ui.OnboardingScreenTest" tests="5" skipped="0" failures="0" errors="0" timestamp="2026-10-22T08:07:58" hostname="DESKTOP-2U3LHI5" time="2.104">
+  <properties/>
+  <testcase name="testLeadingZeroPrevention" classname="com.watchmymoney.ui.OnboardingScreenTest" time="1.732"/>
+  <testcase name="testConfirmClickTrigger" classname="com.watchmymoney.ui.OnboardingScreenTest" time="0.125"/>
+  <testcase name="testFirstLaunchState" classname="com.watchmymoney.ui.OnboardingScreenTest" time="0.067"/>
+  <testcase name="testNumpadInputFormatting" classname="com.watchmymoney.ui.OnboardingScreenTest" time="0.082"/>
+  <testcase name="testBackspaceBehavior" classname="com.watchmymoney.ui.OnboardingScreenTest" time="0.097"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>
