@@ -18,9 +18,15 @@
     <string name="action_edit">Edit</string>
     <string name="action_cancel">Cancel</string>
     <string name="format_hour_display">%1$02d:00</string>
+    <string name="action_setup_salary">Set Annual Salary</string>
 
     <!-- Portfolio Strings -->
     <string name="complication_portfolio_label">Portfolio P&amp;L</string>
     <string name="tile_portfolio_label">Portfolio</string>
     <string name="title_portfolio">Portfolio</string>
+    <string name="portfolio_empty_title">No Portfolio Data</string>
+    <string name="portfolio_empty_subtitle">Add holdings in the WatchMyMoney phone app to sync</string>
+    <string name="portfolio_cycle_horizon">Period: %1$s (Tap to switch)</string>
+    <string name="portfolio_holdings_header">HOLDINGS (%1$d)</string>
+    <string name="portfolio_cost_basis_label">Cost: %1$s</string>
 </resources>

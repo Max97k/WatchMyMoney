@@ -5,9 +5,14 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 
-@Database(entities = [HoldingEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [HoldingEntity::class, HistoricalPriceEntity::class],
+    version = 2,
+    exportSchema = false
+)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun holdingDao(): HoldingDao
+    abstract fun historicalPriceDao(): HistoricalPriceDao
 
     companion object {
         @Volatile

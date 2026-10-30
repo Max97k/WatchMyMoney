@@ -63,7 +63,7 @@ android {
 
 val isTestExecution = gradle.startParameter.taskNames.any { it.contains("test", ignoreCase = true) }
 
-tasks.matching { it.name.contains("AarMetadata") }.configureEach {
+tasks.matching { it.name.contains("AarMetadata") || it.name == "testReleaseUnitTest" }.configureEach {
     enabled = false
 }
 
@@ -142,5 +142,6 @@ dependencies {
     testImplementation(libs.androidx.test.rules)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }

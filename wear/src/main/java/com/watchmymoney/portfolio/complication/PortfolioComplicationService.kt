@@ -13,6 +13,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import com.watchmymoney.MainActivity
 import com.watchmymoney.R
+import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.portfolio.data.PortfolioRepository
 import java.util.Locale
 
@@ -50,7 +51,17 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
         val repository = PortfolioRepository.getInstance(applicationContext)
         val snapshot = repository.getSnapshot()
 
-        val pnlPercent = snapshot?.todayPnLPercent ?: 0.0
+        val useTotalReturn = snapshot != null &&
+            snapshot.preferredMetric == WearSyncConstants.METRIC_TOTAL &&
+            snapshot.totalCostBasis > 0.0
+
+        val pnlPercent = when {
+            snapshot == null -> 0.0
+            useTotalReturn -> snapshot.totalReturnRate
+            else -> snapshot.todayPnLPercent
+        }
+        val titleLabel = if (useTotalReturn) "Total" else "P&L"
+
         val sign = if (pnlPercent > 0) "+" else ""
         val formattedPercent = if (snapshot != null) {
             String.format(Locale.US, "%s%.1f%%", sign, pnlPercent)
@@ -64,9 +75,9 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
             ComplicationType.SHORT_TEXT -> {
                 ShortTextComplicationData.Builder(
                     text = PlainComplicationText.Builder(formattedPercent).build(),
-                    contentDescription = PlainComplicationText.Builder("Portfolio P&L: $formattedPercent").build()
+                    contentDescription = PlainComplicationText.Builder("Portfolio $titleLabel: $formattedPercent").build()
                 )
-                    .setTitle(PlainComplicationText.Builder("P&L").build())
+                    .setTitle(PlainComplicationText.Builder(titleLabel).build())
                     .setMonochromaticImage(
                         MonochromaticImage.Builder(
                             Icon.createWithResource(this, R.drawable.ic_complication)
@@ -82,10 +93,10 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
                     value = clamped,
                     min = -5.0f,
                     max = 5.0f,
-                    contentDescription = PlainComplicationText.Builder("Portfolio P&L: $formattedPercent").build()
+                    contentDescription = PlainComplicationText.Builder("Portfolio $titleLabel: $formattedPercent").build()
                 )
                     .setText(PlainComplicationText.Builder(formattedPercent).build())
-                    .setTitle(PlainComplicationText.Builder("P&L").build())
+                    .setTitle(PlainComplicationText.Builder(titleLabel).build())
                     .setMonochromaticImage(
                         MonochromaticImage.Builder(
                             Icon.createWithResource(this, R.drawable.ic_complication)

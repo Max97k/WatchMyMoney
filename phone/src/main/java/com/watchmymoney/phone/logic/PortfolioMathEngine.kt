@@ -3,9 +3,11 @@ package com.watchmymoney.phone.logic
 import com.watchmymoney.model.HoldingItemSnapshotDto
 import com.watchmymoney.model.HorizonStatsDto
 import com.watchmymoney.model.PortfolioSnapshotDto
+import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.phone.data.local.HoldingEntity
 import com.watchmymoney.phone.data.remote.DailyClose
 import com.watchmymoney.phone.data.remote.StockQuote
+import kotlin.math.abs
 
 class PortfolioMathEngine(
     private val currentTimeProvider: () -> Long = { System.currentTimeMillis() }
@@ -15,7 +17,9 @@ class PortfolioMathEngine(
         holdings: List<HoldingEntity>,
         quotes: Map<String, StockQuote>,
         fxRates: Map<String, Double>,
-        baseCurrency: String = "USD"
+        baseCurrency: String = "USD",
+        colorConvention: String = WearSyncConstants.COLOR_CONVENTION_TW,
+        preferredMetric: String = WearSyncConstants.METRIC_TOTAL
     ): PortfolioSnapshotDto {
         val now = currentTimeProvider()
         if (holdings.isEmpty()) {
@@ -25,6 +29,12 @@ class PortfolioMathEngine(
                 totalValue = 0.0,
                 todayPnLAmount = 0.0,
                 todayPnLPercent = 0.0,
+                totalCostBasis = 0.0,
+                totalReturnAmount = 0.0,
+                totalReturnRate = 0.0,
+                colorConvention = colorConvention,
+                preferredMetric = preferredMetric,
+                isMarketOpen = false,
                 portfolioHorizons = emptyMap(),
                 items = emptyList()
             )
@@ -32,7 +42,9 @@ class PortfolioMathEngine(
 
         val itemSnapshots = mutableListOf<HoldingItemSnapshotDto>()
         var portfolioTotalValueBase = 0.0
+        var portfolioTotalCostBase = 0.0
         var portfolioTodayPnLBase = 0.0
+        var anyMarketOpen = false
 
         for (holding in holdings) {
             val quote = quotes[holding.symbol] ?: StockQuote(
@@ -40,35 +52,59 @@ class PortfolioMathEngine(
                 previousClose = holding.costBasis,
                 todayPnLPercent = 0.0
             )
+            if (quote.isMarketOpen) {
+                anyMarketOpen = true
+            }
 
             val nativePrice = quote.currentPrice
             val fxRateToBase = getFxRateToBase(holding.currency, baseCurrency, fxRates)
 
             val holdingValueBase = (holding.shares * nativePrice) * fxRateToBase
+            val costBasisValueBase = (holding.shares * holding.costBasis) * fxRateToBase
+            val unrealizedPnLBase = holdingValueBase - costBasisValueBase
+            val unrealizedPnLPercent = if (costBasisValueBase > 0.0) {
+                (unrealizedPnLBase / costBasisValueBase) * 100.0
+            } else 0.0
+
             val todayChangeNative = nativePrice - quote.previousClose
             val todayPnLAmountBase = (holding.shares * todayChangeNative) * fxRateToBase
+            val todayPnLPercent = if (quote.previousClose > 0.0) {
+                (todayChangeNative / quote.previousClose) * 100.0
+            } else {
+                quote.todayPnLPercent
+            }
 
             portfolioTotalValueBase += holdingValueBase
+            portfolioTotalCostBase += costBasisValueBase
             portfolioTodayPnLBase += todayPnLAmountBase
 
             val horizons = calculateHoldingHorizons(
                 shares = holding.shares,
                 currentPrice = nativePrice,
+                costBasis = holding.costBasis,
                 previousClose = quote.previousClose,
                 historicalCloses = quote.historicalCloses,
                 fxRateToBase = fxRateToBase
             )
 
+            val resolvedName = holding.name.ifBlank {
+                quote.shortName.ifBlank { holding.symbol }
+            }
+
             itemSnapshots.add(
                 HoldingItemSnapshotDto(
                     symbol = holding.symbol,
-                    name = holding.name.ifEmpty { holding.symbol },
+                    name = resolvedName,
                     shares = holding.shares,
                     nativeCurrency = holding.currency,
                     nativeCurrentPrice = nativePrice,
+                    nativeCostBasis = holding.costBasis,
                     holdingValueBaseCurrency = holdingValueBase,
+                    costBasisValueBaseCurrency = costBasisValueBase,
+                    unrealizedPnLAmountBaseCurrency = unrealizedPnLBase,
+                    unrealizedPnLPercent = unrealizedPnLPercent,
                     todayPnLAmountBaseCurrency = todayPnLAmountBase,
-                    todayPnLPercent = quote.todayPnLPercent,
+                    todayPnLPercent = todayPnLPercent,
                     horizons = horizons
                 )
             )
@@ -79,11 +115,17 @@ class PortfolioMathEngine(
             (portfolioTodayPnLBase / prevTotalValueBase) * 100.0
         } else 0.0
 
+        val totalReturnAmount = portfolioTotalValueBase - portfolioTotalCostBase
+        val totalReturnRate = if (portfolioTotalCostBase > 0.0) {
+            (totalReturnAmount / portfolioTotalCostBase) * 100.0
+        } else 0.0
+
         val portfolioHorizons = calculatePortfolioHorizons(
             itemSnapshots = itemSnapshots,
-            portfolioTotalValueBase = portfolioTotalValueBase,
             portfolioTodayPnLBase = portfolioTodayPnLBase,
-            portfolioTodayPercent = portfolioTodayPercent
+            portfolioTodayPercent = portfolioTodayPercent,
+            totalReturnAmount = totalReturnAmount,
+            totalReturnRate = totalReturnRate
         )
 
         return PortfolioSnapshotDto(
@@ -92,12 +134,18 @@ class PortfolioMathEngine(
             totalValue = portfolioTotalValueBase,
             todayPnLAmount = portfolioTodayPnLBase,
             todayPnLPercent = portfolioTodayPercent,
+            totalCostBasis = portfolioTotalCostBase,
+            totalReturnAmount = totalReturnAmount,
+            totalReturnRate = totalReturnRate,
+            colorConvention = colorConvention,
+            preferredMetric = preferredMetric,
+            isMarketOpen = anyMarketOpen,
             portfolioHorizons = portfolioHorizons,
             items = itemSnapshots
         )
     }
 
-    private fun getFxRateToBase(fromCurrency: String, baseCurrency: String, fxRates: Map<String, Double>): Double {
+    internal fun getFxRateToBase(fromCurrency: String, baseCurrency: String, fxRates: Map<String, Double>): Double {
         if (fromCurrency.equals(baseCurrency, ignoreCase = true)) return 1.0
 
         // If base is USD, conversion rate from TWD to USD is 1 / fxRates["TWD"]
@@ -115,11 +163,23 @@ class PortfolioMathEngine(
     private fun calculateHoldingHorizons(
         shares: Double,
         currentPrice: Double,
+        costBasis: Double,
         previousClose: Double,
         historicalCloses: List<DailyClose>,
         fxRateToBase: Double
     ): Map<String, HorizonStatsDto> {
         val map = mutableMapOf<String, HorizonStatsDto>()
+
+        // Total: Unrealized gain against user purchase costBasis
+        val totalDelta = currentPrice - costBasis
+        val totalPercent = if (costBasis > 0.0) (totalDelta / costBasis) * 100.0 else 0.0
+        map[WearSyncConstants.HORIZON_TOTAL] = HorizonStatsDto(
+            returnPercent = totalPercent,
+            returnAmount = (shares * totalDelta) * fxRateToBase,
+            highPrice = maxOf(currentPrice, costBasis),
+            lowPrice = minOf(currentPrice, costBasis),
+            isPartialHistory = false
+        )
 
         // 1D: Strictly anchored to previous trading day's official close
         val oneDayDelta = currentPrice - previousClose
@@ -128,14 +188,26 @@ class PortfolioMathEngine(
             returnPercent = oneDayPercent,
             returnAmount = (shares * oneDayDelta) * fxRateToBase,
             highPrice = maxOf(currentPrice, previousClose),
-            lowPrice = minOf(currentPrice, previousClose)
+            lowPrice = minOf(currentPrice, previousClose),
+            isPartialHistory = false
         )
 
         // Session lookbacks for multi-day periods
         val sortedCloses = historicalCloses.sortedBy { it.timestampSeconds }
-        val size = sortedCloses.size
+        // If Yahoo Finance includes today's session close at the tail of historicalCloses,
+        // strip the trailing entry so sortedCloses strictly represents completed prior sessions.
+        val priorCloses = if (sortedCloses.size > 1 &&
+            abs(sortedCloses.last().closePrice - currentPrice) < 0.0001 &&
+            abs(sortedCloses.last().closePrice - previousClose) > 0.0001
+        ) {
+            sortedCloses.dropLast(1)
+        } else {
+            sortedCloses
+        }
 
-        // Mapping trading sessions approximate
+        val size = priorCloses.size
+
+        // Trading sessions lookback (1D = 1 session ago, 3D = 3 sessions ago, etc.)
         val horizonOffsets = mapOf(
             "3D" to 3,
             "5D" to 5,
@@ -146,12 +218,11 @@ class PortfolioMathEngine(
         )
 
         for ((key, offset) in horizonOffsets) {
-            val basePrice = if (size >= offset) {
-                sortedCloses[size - offset].closePrice
-            } else if (size > 0) {
-                sortedCloses.first().closePrice
-            } else {
-                previousClose
+            val isPartial = size in 1 until offset
+            val basePrice = when {
+                size >= offset -> priorCloses[size - offset].closePrice
+                size > 0 -> priorCloses.first().closePrice
+                else -> previousClose
             }
 
             val delta = currentPrice - basePrice
@@ -160,7 +231,8 @@ class PortfolioMathEngine(
                 returnPercent = percent,
                 returnAmount = (shares * delta) * fxRateToBase,
                 highPrice = maxOf(currentPrice, basePrice),
-                lowPrice = minOf(currentPrice, basePrice)
+                lowPrice = minOf(currentPrice, basePrice),
+                isPartialHistory = isPartial
             )
         }
 
@@ -169,11 +241,17 @@ class PortfolioMathEngine(
 
     private fun calculatePortfolioHorizons(
         itemSnapshots: List<HoldingItemSnapshotDto>,
-        portfolioTotalValueBase: Double,
         portfolioTodayPnLBase: Double,
-        portfolioTodayPercent: Double
+        portfolioTodayPercent: Double,
+        totalReturnAmount: Double,
+        totalReturnRate: Double
     ): Map<String, HorizonStatsDto> {
         val map = mutableMapOf<String, HorizonStatsDto>()
+
+        map[WearSyncConstants.HORIZON_TOTAL] = HorizonStatsDto(
+            returnPercent = totalReturnRate,
+            returnAmount = totalReturnAmount
+        )
 
         map["1D"] = HorizonStatsDto(
             returnPercent = portfolioTodayPercent,
@@ -184,12 +262,14 @@ class PortfolioMathEngine(
         for (key in keys) {
             var horizonReturnAmount = 0.0
             var baselineValue = 0.0
+            var anyPartial = false
 
             for (item in itemSnapshots) {
                 val stats = item.horizons[key]
                 if (stats != null) {
                     horizonReturnAmount += stats.returnAmount
                     baselineValue += (item.holdingValueBaseCurrency - stats.returnAmount)
+                    if (stats.isPartialHistory) anyPartial = true
                 } else {
                     baselineValue += item.holdingValueBaseCurrency
                 }
@@ -201,7 +281,8 @@ class PortfolioMathEngine(
 
             map[key] = HorizonStatsDto(
                 returnPercent = horizonPercent,
-                returnAmount = horizonReturnAmount
+                returnAmount = horizonReturnAmount,
+                isPartialHistory = anyPartial
             )
         }
 

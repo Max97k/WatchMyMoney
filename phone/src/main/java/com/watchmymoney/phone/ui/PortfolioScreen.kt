@@ -1,9 +1,10 @@
 package com.watchmymoney.phone.ui
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,17 +14,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,61 +36,80 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import com.watchmymoney.phone.data.local.AppDatabase
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.watchmymoney.model.WearSyncConstants
+import com.watchmymoney.phone.R
 import com.watchmymoney.phone.data.local.HoldingEntity
-import com.watchmymoney.phone.sync.PortfolioSyncWorker
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import com.watchmymoney.phone.ui.components.AddEditHoldingBottomSheet
+import com.watchmymoney.phone.ui.components.PortfolioHeroCard
+import com.watchmymoney.phone.ui.components.PortfolioSettingsDialog
 import java.text.DecimalFormat
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PortfolioScreen() {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val dao = remember { AppDatabase.getDatabase(context).holdingDao() }
-    val holdings by dao.getAllHoldings().collectAsState(initial = emptyList())
+fun PortfolioScreen(
+    viewModel: PortfolioViewModel = viewModel()
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showHoldingSheet by remember { mutableStateOf(false) }
+    var editingHolding by remember { mutableStateOf<HoldingEntity?>(null) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("WatchMyMoney Portfolio") },
+                title = {
+                    Text(
+                        text = stringResource(R.string.title_portfolio_companion),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    titleContentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    titleContentColor = MaterialTheme.colorScheme.onSurface
                 ),
                 actions = {
-                    IconButton(onClick = {
-                        val oneTime = OneTimeWorkRequestBuilder<PortfolioSyncWorker>().build()
-                        WorkManager.getInstance(context).enqueue(oneTime)
-                    }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "Sync Now")
+                    IconButton(onClick = { viewModel.syncNow() }) {
+                        Icon(
+                            imageVector = Icons.Default.Refresh,
+                            contentDescription = stringResource(R.string.action_sync_now)
+                        )
+                    }
+                    IconButton(onClick = { showSettingsDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Settings,
+                            contentDescription = stringResource(R.string.action_settings)
+                        )
                     }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add Holding")
-            }
+            ExtendedFloatingActionButton(
+                onClick = {
+                    editingHolding = null
+                    viewModel.clearQuotePreview()
+                    showHoldingSheet = true
+                },
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text(stringResource(R.string.action_add_holding)) }
+            )
         }
     ) { padding ->
         Box(
@@ -96,64 +117,106 @@ fun PortfolioScreen() {
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            if (holdings.isEmpty()) {
-                Column(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.Center,
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        "No holdings yet",
-                        fontSize = 18.sp,
-                        color = MaterialTheme.colorScheme.outline
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "Tap + to add your first stock or ETF",
-                        fontSize = 14.sp,
-                        color = MaterialTheme.colorScheme.outline
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 8.dp,
+                    bottom = 96.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    PortfolioHeroCard(
+                        snapshot = uiState.snapshot,
+                        baseCurrency = uiState.settings.baseCurrency,
+                        colorConvention = uiState.settings.colorConvention,
+                        selectedHorizon = uiState.selectedHorizon,
+                        isSyncing = uiState.isSyncing,
+                        connectedWatchName = uiState.connectedWatchName,
+                        onSelectHorizon = { viewModel.selectHorizon(it) }
                     )
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(holdings, key = { it.id }) { holding ->
+
+                if (uiState.holdings.isEmpty()) {
+                    item {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 48.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = stringResource(R.string.empty_holdings_title),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.empty_holdings_subtitle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.outline
+                            )
+                        }
+                    }
+                } else {
+                    items(uiState.holdings, key = { it.entity.id }) { uiItem ->
                         HoldingCard(
-                            holding = holding,
+                            holding = uiItem.entity,
+                            snapshotItem = uiItem.snapshotItem,
+                            selectedHorizon = uiState.selectedHorizon,
+                            baseCurrency = uiState.settings.baseCurrency,
+                            colorConvention = uiState.settings.colorConvention,
+                            onEdit = {
+                                editingHolding = uiItem.entity
+                                viewModel.clearQuotePreview()
+                                showHoldingSheet = true
+                            },
                             onDelete = {
-                                scope.launch(Dispatchers.IO) {
-                                    dao.deleteHolding(holding)
-                                    val oneTime = OneTimeWorkRequestBuilder<PortfolioSyncWorker>().build()
-                                    WorkManager.getInstance(context).enqueue(oneTime)
-                                }
+                                viewModel.deleteHolding(uiItem.entity)
                             }
                         )
                     }
                 }
             }
 
-            if (showAddDialog) {
-                AddHoldingDialog(
-                    onDismiss = { showAddDialog = false },
-                    onConfirm = { symbol, name, shares, costBasis, currency ->
-                        scope.launch(Dispatchers.IO) {
-                            dao.insertHolding(
-                                HoldingEntity(
-                                    symbol = symbol.uppercase().trim(),
-                                    name = name.trim().ifEmpty { symbol.uppercase().trim() },
-                                    shares = shares,
-                                    costBasis = costBasis,
-                                    currency = currency.uppercase().trim()
-                                )
-                            )
-                            val oneTime = OneTimeWorkRequestBuilder<PortfolioSyncWorker>().build()
-                            WorkManager.getInstance(context).enqueue(oneTime)
-                        }
-                        showAddDialog = false
+            if (showHoldingSheet) {
+                AddEditHoldingBottomSheet(
+                    editingHolding = editingHolding,
+                    quotePreview = uiState.quotePreview,
+                    onVerifySymbol = { viewModel.verifyTickerQuote(it) },
+                    onDismiss = {
+                        showHoldingSheet = false
+                        editingHolding = null
+                    },
+                    onConfirm = { id, symbol, name, shares, costBasis, currency ->
+                        viewModel.saveHolding(
+                            id = id,
+                            symbol = symbol,
+                            name = name,
+                            shares = shares,
+                            costBasis = costBasis,
+                            currency = currency
+                        )
+                        showHoldingSheet = false
+                        editingHolding = null
+                    }
+                )
+            }
+
+            if (showSettingsDialog) {
+                PortfolioSettingsDialog(
+                    currentSettings = uiState.settings,
+                    onDismiss = { showSettingsDialog = false },
+                    onSave = { baseCurr, colorConv, metric ->
+                        viewModel.updateSettings(
+                            baseCurrency = baseCurr,
+                            colorConvention = colorConv,
+                            preferredMetric = metric
+                        )
+                        showSettingsDialog = false
                     }
                 )
             }
@@ -162,11 +225,25 @@ fun PortfolioScreen() {
 }
 
 @Composable
-fun HoldingCard(holding: HoldingEntity, onDelete: () -> Unit) {
+fun HoldingCard(
+    holding: HoldingEntity,
+    snapshotItem: com.watchmymoney.model.HoldingItemSnapshotDto? = null,
+    selectedHorizon: String = WearSyncConstants.HORIZON_TOTAL,
+    baseCurrency: String = "USD",
+    colorConvention: String = WearSyncConstants.COLOR_CONVENTION_TW,
+    onEdit: () -> Unit = {},
+    onDelete: () -> Unit
+) {
     val formatter = DecimalFormat("#,##0.00")
+    val percentFmt = DecimalFormat("0.00")
+    val sharesText = WearSyncConstants.formatShares(holding.shares)
+    val baseSym = WearSyncConstants.currencySymbolFor(baseCurrency)
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onEdit),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
         Row(
@@ -176,29 +253,98 @@ fun HoldingCard(holding: HoldingEntity, onDelete: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = holding.symbol,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = holding.symbol,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (snapshotItem != null) {
+                        Text(
+                            text = "$baseSym${formatter.format(snapshotItem.holdingValueBaseCurrency)}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
                 Text(
                     text = holding.name,
                     fontSize = 13.sp,
                     color = MaterialTheme.colorScheme.outline
                 )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${holding.shares} shares @ ${holding.currency} ${formatter.format(holding.costBasis)}",
-                    fontSize = 14.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val livePriceInfo = if (snapshotItem != null) {
+                        " • Now ${holding.currency} ${formatter.format(snapshotItem.nativeCurrentPrice)}"
+                    } else ""
+                    Text(
+                        text = "$sharesText sh @ ${holding.currency} ${formatter.format(holding.costBasis)}$livePriceInfo",
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (snapshotItem != null) {
+                        val (retPercent, retAmount) = when (selectedHorizon) {
+                            WearSyncConstants.HORIZON_TOTAL -> Pair(
+                                snapshotItem.unrealizedPnLPercent,
+                                snapshotItem.unrealizedPnLAmountBaseCurrency
+                            )
+                            "1D" -> Pair(
+                                snapshotItem.todayPnLPercent,
+                                snapshotItem.todayPnLAmountBaseCurrency
+                            )
+                            else -> {
+                                val h = snapshotItem.horizons[selectedHorizon]
+                                Pair(h?.returnPercent ?: 0.0, h?.returnAmount ?: 0.0)
+                            }
+                        }
+                        val isPos = retAmount >= 0.0
+                        val posColor = if (colorConvention == WearSyncConstants.COLOR_CONVENTION_TW) {
+                            Color(0xFFEF4444)
+                        } else {
+                            Color(0xFF10B981)
+                        }
+                        val negColor = if (colorConvention == WearSyncConstants.COLOR_CONVENTION_TW) {
+                            Color(0xFF10B981)
+                        } else {
+                            Color(0xFFEF4444)
+                        }
+                        val sign = if (isPos) "+" else ""
+                        Text(
+                            text = "$sign${percentFmt.format(retPercent)}% ($sign$baseSym${formatter.format(retAmount)})",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isPos) posColor else negColor
+                        )
+                    }
+                }
+            }
+
+            IconButton(onClick = onEdit) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.action_edit_holding),
+                    tint = MaterialTheme.colorScheme.primary
                 )
             }
 
             IconButton(onClick = onDelete) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Delete Holding",
+                    contentDescription = stringResource(R.string.action_delete_holding),
                     tint = MaterialTheme.colorScheme.error
                 )
             }

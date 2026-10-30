@@ -21,6 +21,7 @@ class HoldingDaoTest {
 
     private lateinit var db: AppDatabase
     private lateinit var dao: HoldingDao
+    private lateinit var historicalDao: HistoricalPriceDao
 
     @Before
     fun createDb() {
@@ -30,6 +31,7 @@ class HoldingDaoTest {
             .allowMainThreadQueries()
             .build()
         dao = db.holdingDao()
+        historicalDao = db.historicalPriceDao()
     }
 
     @After
@@ -92,5 +94,19 @@ class HoldingDaoTest {
         dao.deleteById(id)
         assertNull(dao.getHoldingById(id))
         assertEquals(0, dao.getAllHoldingsList().size)
+    }
+
+    @Test
+    fun testHistoricalPriceCacheReplaceAndQuery() = runBlocking {
+        val closes = listOf(
+            HistoricalPriceEntity("2330.TW", 1729000000L, 950.0, 1730000000000L),
+            HistoricalPriceEntity("2330.TW", 1729086400L, 965.0, 1730000000000L)
+        )
+        historicalDao.replaceClosesForSymbol("2330.TW", closes)
+
+        val cached = historicalDao.getClosesForSymbol("2330.TW")
+        assertEquals(2, cached.size)
+        assertEquals(950.0, cached[0].closePrice, 0.001)
+        assertEquals(965.0, cached[1].closePrice, 0.001)
     }
 }

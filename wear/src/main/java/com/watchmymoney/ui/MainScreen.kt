@@ -1,25 +1,40 @@
 package com.watchmymoney.ui
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.AppScaffold
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.ScreenScaffold
+import androidx.wear.compose.material3.TimeText
 import androidx.wear.compose.navigation.SwipeDismissableNavHost
 import androidx.wear.compose.navigation.composable
 import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
+import com.watchmymoney.data.UserConfig
+import com.watchmymoney.model.PortfolioSnapshotDto
+import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.portfolio.data.PortfolioRepository
 import com.watchmymoney.portfolio.ui.PortfolioDetailScreen
+import com.watchmymoney.portfolio.ui.portfolioDashboardItems
+import kotlinx.coroutines.launch
 
 @Composable
 fun MainScreen(
@@ -27,13 +42,10 @@ fun MainScreen(
     viewModel: SalaryViewModel = viewModel()
 ) {
     val userConfigState by viewModel.userConfig.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val portfolioRepo = remember { PortfolioRepository.getInstance(context) }
+    val snapshot by portfolioRepo.snapshotFlow.collectAsStateWithLifecycle(initialValue = null)
     val navController = rememberSwipeDismissableNavController()
-
-    LaunchedEffect(initialRoute) {
-        if (!initialRoute.isNullOrBlank() && navController.currentDestination?.route != initialRoute) {
-            navController.navigate(initialRoute)
-        }
-    }
 
     if (userConfigState == null) {
         Box(
@@ -45,28 +57,55 @@ fun MainScreen(
         return
     }
 
-    val startDestination = remember {
-        if ((userConfigState?.annualSalary ?: 0.0) <= 0.0) "onboarding" else "ticker"
+    // Never block portfolio deep-links or users who already synced a portfolio with mandatory salary onboarding
+    val startDestination = remember(initialRoute) {
+        val hasSalary = (userConfigState?.annualSalary ?: 0.0) > 0.0
+        val isPortfolioDeepLink = initialRoute == "portfolio_detail"
+        if (!hasSalary && !isPortfolioDeepLink && snapshot == null) {
+            "onboarding"
+        } else {
+            "ticker"
+        }
     }
 
-    AppScaffold {
+    AppScaffold(
+        timeText = { TimeText() }
+    ) {
         SwipeDismissableNavHost(
             navController = navController,
             startDestination = startDestination
         ) {
             composable("ticker") {
                 val currentConfig by viewModel.userConfig.collectAsStateWithLifecycle()
+                val listState = rememberScalingLazyListState()
+                val scope = rememberCoroutineScope()
+
+                LaunchedEffect(initialRoute) {
+                    if (initialRoute == "portfolio_detail") {
+                        // Scroll directly to the portfolio header/hero section in the unified vertical dashboard
+                        listState.animateScrollToItem(1)
+                    }
+                }
+
                 currentConfig?.let { cfg ->
-                    ScreenScaffold {
-                        TickerScreen(
-                            annualSalary = cfg.annualSalary,
-                            currencySymbol = cfg.currencySymbol,
-                            resetHour = cfg.resetHour,
-                            onEditClick = {
-                                navController.navigate("settings")
+                    ScreenScaffold(
+                        scrollState = listState
+                    ) {
+                        UnifiedDashboardScreen(
+                            userConfig = cfg,
+                            snapshot = snapshot,
+                            listState = listState,
+                            onEditSalaryOrSettingsClick = {
+                                if (cfg.annualSalary <= 0.0) {
+                                    navController.navigate("onboarding")
+                                } else {
+                                    navController.navigate("settings")
+                                }
                             },
-                            onPortfolioClick = {
-                                navController.navigate("portfolio_detail")
+                            onScrollToPortfolioClick = {
+                                scope.launch {
+                                    listState.animateScrollToItem(1)
+                                }
                             }
                         )
                     }
@@ -116,17 +155,16 @@ fun MainScreen(
                                 popUpTo("onboarding") { inclusive = true }
                             }
                         },
-                        onCancel = if ((currentConfig?.annualSalary ?: 0.0) > 0.0) {
-                            { navController.popBackStack() }
-                        } else null
+                        onCancel = {
+                            if (!navController.popBackStack()) {
+                                navController.navigate("ticker")
+                            }
+                        }
                     )
                 }
             }
 
             composable("portfolio_detail") {
-                val context = LocalContext.current
-                val repo = remember { PortfolioRepository.getInstance(context) }
-                val snapshot by repo.snapshotFlow.collectAsStateWithLifecycle(initialValue = null)
                 val listState = rememberScalingLazyListState()
                 ScreenScaffold(
                     scrollState = listState
@@ -138,5 +176,64 @@ fun MainScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+fun UnifiedDashboardScreen(
+    userConfig: UserConfig,
+    snapshot: PortfolioSnapshotDto?,
+    listState: ScalingLazyListState = rememberScalingLazyListState(),
+    onEditSalaryOrSettingsClick: () -> Unit,
+    onScrollToPortfolioClick: () -> Unit
+) {
+    // Observe whether the salary card (item index 0) is currently visible in the viewport
+    val isSalaryCardVisible by remember {
+        derivedStateOf {
+            val visibleItems = listState.layoutInfo.visibleItemsInfo
+            visibleItems.isEmpty() || visibleItems.any { it.index == 0 }
+        }
+    }
+
+    val defaultHorizon = remember(snapshot?.preferredMetric, snapshot?.totalCostBasis) {
+        if (snapshot?.preferredMetric == WearSyncConstants.METRIC_TOTAL && (snapshot.totalCostBasis > 0.0)) {
+            WearSyncConstants.HORIZON_TOTAL
+        } else {
+            "1D"
+        }
+    }
+    var selectedHorizon by remember(defaultHorizon) { mutableStateOf(defaultHorizon) }
+
+    ScalingLazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 8.dp),
+        state = listState,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        // Index 0: Live Salary Ticker Section (Pauses 60fps loop when scrolled off screen)
+        item(key = "salary_ticker_section") {
+            TickerScreen(
+                annualSalary = userConfig.annualSalary,
+                currencySymbol = userConfig.currencySymbol,
+                resetHour = userConfig.resetHour,
+                onEditClick = onEditSalaryOrSettingsClick,
+                onPortfolioClick = onScrollToPortfolioClick,
+                isActive = isSalaryCardVisible,
+                embeddedInList = true
+            )
+        }
+
+        // Index 1+: Investment Portfolio Summary Hero & Holdings Breakdown
+        portfolioDashboardItems(
+            snapshot = snapshot,
+            selectedHorizon = selectedHorizon,
+            onCycleHorizon = {
+                val idx = WearSyncConstants.HORIZONS.indexOf(selectedHorizon)
+                val nextIdx = if (idx >= 0) (idx + 1) % WearSyncConstants.HORIZONS.size else 0
+                selectedHorizon = WearSyncConstants.HORIZONS[nextIdx]
+            }
+        )
     }
 }

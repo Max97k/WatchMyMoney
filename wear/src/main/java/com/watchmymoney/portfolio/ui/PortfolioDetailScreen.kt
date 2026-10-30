@@ -1,7 +1,6 @@
 package com.watchmymoney.portfolio.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,26 +20,31 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
+import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
 import androidx.wear.compose.foundation.lazy.ScalingLazyListState
 import androidx.wear.compose.foundation.lazy.items
 import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
+import androidx.wear.compose.material3.FilledTonalButton
+import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
+import com.watchmymoney.R
 import com.watchmymoney.logic.TimeProvider
 import com.watchmymoney.model.HoldingItemSnapshotDto
 import com.watchmymoney.model.PortfolioSnapshotDto
 import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.portfolio.data.PortfolioRepository
+import java.text.DecimalFormat
 import java.util.Locale
 
 @Composable
@@ -47,37 +52,20 @@ fun PortfolioDetailScreen(
     snapshot: PortfolioSnapshotDto?,
     listState: ScalingLazyListState = rememberScalingLazyListState()
 ) {
-    var selectedHorizon by remember { mutableStateOf("1D") }
+    val defaultHorizon = remember(snapshot?.preferredMetric, snapshot?.totalCostBasis) {
+        if (snapshot?.preferredMetric == WearSyncConstants.METRIC_TOTAL && (snapshot.totalCostBasis > 0.0)) {
+            WearSyncConstants.HORIZON_TOTAL
+        } else {
+            "1D"
+        }
+    }
+    var selectedHorizon by remember(defaultHorizon) { mutableStateOf(defaultHorizon) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        if (snapshot == null) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = "No Portfolio Data",
-                    style = MaterialTheme.typography.titleMedium,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Sync from phone app",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
-            return
-        }
-
         ScalingLazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -85,126 +73,15 @@ fun PortfolioDetailScreen(
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            item {
-                ListHeader {
-                    Text(
-                        text = "PORTFOLIO",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
+            portfolioDashboardItems(
+                snapshot = snapshot,
+                selectedHorizon = selectedHorizon,
+                onCycleHorizon = {
+                    val idx = WearSyncConstants.HORIZONS.indexOf(selectedHorizon)
+                    val nextIdx = if (idx >= 0) (idx + 1) % WearSyncConstants.HORIZONS.size else 0
+                    selectedHorizon = WearSyncConstants.HORIZONS[nextIdx]
                 }
-            }
-
-            // Freshness skew badge
-            item {
-                val ageText = PortfolioRepository.formatRelativeTime(snapshot.timestampMillis, TimeProvider.currentTimeMillis())
-                Text(
-                    text = "🕒 $ageText",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline
-                )
-            }
-
-            // Total Value & Selected Horizon P&L
-            item {
-                val currSymbol = when (snapshot.baseCurrency.uppercase(Locale.US)) {
-                    "USD" -> "$"
-                    "TWD" -> "NT$"
-                    "EUR" -> "€"
-                    "GBP" -> "£"
-                    "JPY" -> "¥"
-                    else -> "$"
-                }
-                val totalStr = "$currSymbol${String.format(Locale.US, "%,.0f", snapshot.totalValue)}"
-
-                val horizonStats = if (selectedHorizon == "1D") {
-                    Pair(snapshot.todayPnLPercent, snapshot.todayPnLAmount)
-                } else {
-                    val h = snapshot.portfolioHorizons[selectedHorizon]
-                    Pair(h?.returnPercent ?: 0.0, h?.returnAmount ?: 0.0)
-                }
-
-                val pnlPercent = horizonStats.first
-                val pnlAmount = horizonStats.second
-                val sign = if (pnlAmount >= 0) "+" else ""
-                val pnlColor = if (pnlAmount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
-                val pnlStr = String.format(Locale.US, "%s%,.0f (%s%.1f%%)", sign, pnlAmount, sign, pnlPercent)
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = totalStr,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "$selectedHorizon: $pnlStr",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = pnlColor,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-
-            // Horizon Selector Buttons (Row 1: 1D, 3D, 5D | Row 2: 1M, 3M, 6M, 1Y)
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        listOf("1D", "3D", "5D").forEach { horizon ->
-                            HorizonChip(
-                                label = horizon,
-                                isSelected = selectedHorizon == horizon,
-                                onClick = { selectedHorizon = horizon }
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly
-                    ) {
-                        listOf("1M", "3M", "6M", "1Y").forEach { horizon ->
-                            HorizonChip(
-                                label = horizon,
-                                isSelected = selectedHorizon == horizon,
-                                onClick = { selectedHorizon = horizon }
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Holdings List Header
-            item {
-                Text(
-                    text = "HOLDINGS (${snapshot.items.size})",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                )
-            }
-
-            // Individual Holdings
-            items(snapshot.items) { item ->
-                HoldingCardItem(
-                    item = item,
-                    selectedHorizon = selectedHorizon,
-                    baseCurrency = snapshot.baseCurrency
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-            }
+            )
         }
 
         ScrollIndicator(
@@ -214,28 +91,181 @@ fun PortfolioDetailScreen(
     }
 }
 
+fun ScalingLazyListScope.portfolioDashboardItems(
+    snapshot: PortfolioSnapshotDto?,
+    selectedHorizon: String,
+    onCycleHorizon: () -> Unit
+) {
+    item(key = "portfolio_header") {
+        ListHeader {
+            Text(
+                text = stringResource(R.string.title_portfolio),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+    }
+
+    if (snapshot == null || (snapshot.items.isEmpty() && snapshot.totalValue <= 0.0)) {
+        item(key = "portfolio_empty") {
+            Card(
+                onClick = {},
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = stringResource(R.string.portfolio_empty_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.portfolio_empty_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+        return
+    }
+
+    // Portfolio Hero Card
+    item(key = "portfolio_hero") {
+        PortfolioWatchHeroCard(
+            snapshot = snapshot,
+            selectedHorizon = selectedHorizon,
+            onClick = onCycleHorizon
+        )
+    }
+
+    // 48dp Accessible Horizon Cycle Button (No gesture conflict with rotary vertical scroll)
+    item(key = "portfolio_horizon_button") {
+        FilledTonalButton(
+            onClick = onCycleHorizon,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp)
+                .padding(vertical = 2.dp),
+            label = {
+                Text(
+                    text = stringResource(R.string.portfolio_cycle_horizon, selectedHorizon),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = null
+                )
+            }
+        )
+    }
+
+    // Holdings Header
+    item(key = "portfolio_holdings_header") {
+        Text(
+            text = stringResource(R.string.portfolio_holdings_header, snapshot.items.size),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+        )
+    }
+
+    // Individual Holding Cards
+    items(snapshot.items, key = { "holding_${it.symbol}" }) { item ->
+        HoldingCardItem(
+            item = item,
+            selectedHorizon = selectedHorizon,
+            baseCurrency = snapshot.baseCurrency,
+            colorConvention = snapshot.colorConvention,
+            onClick = onCycleHorizon
+        )
+        Spacer(modifier = Modifier.height(4.dp))
+    }
+}
+
 @Composable
-private fun HorizonChip(
-    label: String,
-    isSelected: Boolean,
+fun PortfolioWatchHeroCard(
+    snapshot: PortfolioSnapshotDto,
+    selectedHorizon: String,
     onClick: () -> Unit
 ) {
-    val bg = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer
-    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val currSymbol = WearSyncConstants.currencySymbolFor(snapshot.baseCurrency)
+    val totalStr = "$currSymbol${String.format(Locale.US, "%,.0f", snapshot.totalValue)}"
+    val ageText = PortfolioRepository.formatRelativeTime(snapshot.timestampMillis, TimeProvider.currentTimeMillis())
 
-    Box(
-        modifier = Modifier
-            .background(bg, shape = RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-            color = contentColor
+    val (pnlPercent, pnlAmount) = when (selectedHorizon) {
+        WearSyncConstants.HORIZON_TOTAL -> {
+            if (snapshot.totalCostBasis > 0.0) {
+                Pair(snapshot.totalReturnRate, snapshot.totalReturnAmount)
+            } else {
+                Pair(snapshot.todayPnLPercent, snapshot.todayPnLAmount)
+            }
+        }
+        "1D" -> Pair(snapshot.todayPnLPercent, snapshot.todayPnLAmount)
+        else -> {
+            val h = snapshot.portfolioHorizons[selectedHorizon]
+            Pair(h?.returnPercent ?: 0.0, h?.returnAmount ?: 0.0)
+        }
+    }
+
+    val sign = if (pnlAmount >= 0) "+" else ""
+    val isTw = snapshot.colorConvention == WearSyncConstants.COLOR_CONVENTION_TW
+    val positiveColor = if (isTw) Color(0xFFEF5350) else Color(0xFF4CAF50)
+    val negativeColor = if (isTw) Color(0xFF4CAF50) else Color(0xFFEF5350)
+    val pnlColor = if (pnlAmount >= 0) positiveColor else negativeColor
+    val pnlStr = String.format(Locale.US, "%s%s%,.0f (%s%.1f%%)", sign, currSymbol, pnlAmount, sign, pnlPercent)
+
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp, horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = "🕒 $ageText",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.outline
+            )
+            Text(
+                text = totalStr,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = "$selectedHorizon: $pnlStr",
+                style = MaterialTheme.typography.bodySmall,
+                color = pnlColor,
+                fontWeight = FontWeight.SemiBold
+            )
+            if (snapshot.totalCostBasis > 0.0) {
+                val costStr = "$currSymbol${String.format(Locale.US, "%,.0f", snapshot.totalCostBasis)}"
+                Text(
+                    text = stringResource(R.string.portfolio_cost_basis_label, costStr),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -243,21 +273,39 @@ private fun HorizonChip(
 private fun HoldingCardItem(
     item: HoldingItemSnapshotDto,
     selectedHorizon: String,
-    baseCurrency: String
+    baseCurrency: String,
+    colorConvention: String,
+    onClick: () -> Unit
 ) {
-    val horizonStats = if (selectedHorizon == "1D") {
-        Pair(item.todayPnLPercent, item.todayPnLAmountBaseCurrency)
-    } else {
-        val h = item.horizons[selectedHorizon]
-        Pair(h?.returnPercent ?: 0.0, h?.returnAmount ?: 0.0)
+    val horizonStats = when (selectedHorizon) {
+        WearSyncConstants.HORIZON_TOTAL -> {
+            if (item.costBasisValueBaseCurrency > 0.0 || item.nativeCostBasis > 0.0) {
+                Pair(item.unrealizedPnLPercent, item.unrealizedPnLAmountBaseCurrency)
+            } else {
+                Pair(item.todayPnLPercent, item.todayPnLAmountBaseCurrency)
+            }
+        }
+        "1D" -> Pair(item.todayPnLPercent, item.todayPnLAmountBaseCurrency)
+        else -> {
+            val h = item.horizons[selectedHorizon]
+            Pair(h?.returnPercent ?: 0.0, h?.returnAmount ?: 0.0)
+        }
     }
     val returnPercent = horizonStats.first
     val returnAmount = horizonStats.second
     val sign = if (returnAmount >= 0) "+" else ""
-    val returnColor = if (returnAmount >= 0) Color(0xFF4CAF50) else Color(0xFFF44336)
+
+    val isTw = colorConvention == WearSyncConstants.COLOR_CONVENTION_TW
+    val positiveColor = if (isTw) Color(0xFFEF5350) else Color(0xFF4CAF50)
+    val negativeColor = if (isTw) Color(0xFF4CAF50) else Color(0xFFEF5350)
+    val returnColor = if (returnAmount >= 0) positiveColor else negativeColor
+
+    val sharesStr = WearSyncConstants.formatShares(item.shares)
+    val priceFmt = DecimalFormat("#,##0.##")
+    val baseSymbol = WearSyncConstants.currencySymbolFor(baseCurrency)
 
     Card(
-        onClick = {},
+        onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -281,7 +329,7 @@ private fun HoldingCardItem(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = String.format(Locale.US, "%,.0f %s", item.holdingValueBaseCurrency, baseCurrency),
+                    text = "$baseSymbol${String.format(Locale.US, "%,.0f", item.holdingValueBaseCurrency)}",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -292,7 +340,7 @@ private fun HoldingCardItem(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = String.format(Locale.US, "%.0f sh @ %.1f", item.shares, item.nativeCurrentPrice),
+                    text = "$sharesStr sh @ ${priceFmt.format(item.nativeCurrentPrice)}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

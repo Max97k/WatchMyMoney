@@ -18,9 +18,15 @@
     <string name="action_edit">編輯</string>
     <string name="action_cancel">取消</string>
     <string name="format_hour_display">%1$02d:00</string>
+    <string name="action_setup_salary">設定年薪啟動跳錶</string>
 
     <!-- Portfolio Strings -->
     <string name="complication_portfolio_label">投資損益</string>
     <string name="tile_portfolio_label">投資組合</string>
     <string name="title_portfolio">投資組合</string>
+    <string name="portfolio_empty_title">尚無投資組合資料</string>
+    <string name="portfolio_empty_subtitle">請開啟手機端 WatchMyMoney 新增持倉並同步</string>
+    <string name="portfolio_cycle_horizon">週期：%1$s (輕觸切換)</string>
+    <string name="portfolio_holdings_header">持倉明細 (%1$d)</string>
+    <string name="portfolio_cost_basis_label">成本：%1$s</string>
 </resources>

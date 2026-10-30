@@ -1,0 +1,37 @@
+<resources>
+    <string name="app_name">WatchMyMoney</string>
+    <string name="widget_label">WatchMyMoney 投資組合</string>
+    <string name="title_portfolio_companion">WatchMyMoney 投資組合</string>
+    <string name="action_sync_now">立即同步</string>
+    <string name="action_settings">設定</string>
+    <string name="action_add_holding">新增持股</string>
+    <string name="action_edit_holding">編輯持股</string>
+    <string name="action_delete_holding">刪除持股</string>
+    <string name="action_save">儲存</string>
+    <string name="action_cancel">取消</string>
+    <string name="action_verify_ticker">驗證行情</string>
+
+    <string name="empty_holdings_title">尚未新增任何持股</string>
+    <string name="empty_holdings_subtitle">點擊右下角 + 新增第一檔美股、台股或 ETF 並同步至手錶</string>
+
+    <string name="hero_net_worth">總資產淨值</string>
+    <string name="hero_cost_basis">總成本：%1$s</string>
+    <string name="hero_watch_connected">手錶已連線 (%1$s)</string>
+    <string name="hero_watch_ready">手錶資料傳輸層就緒</string>
+    <string name="hero_syncing">正在同步行情與手錶…</string>
+
+    <string name="field_symbol_label">股票代碼 (例: NVDA, 2330.TW)</string>
+    <string name="field_name_label">標的名稱 (若留空將自動帶入)</string>
+    <string name="field_shares_label">持股股數 (例: 100 或 0.5)</string>
+    <string name="field_cost_basis_label">每股平均成本</string>
+    <string name="field_currency_label">計價貨幣</string>
+
+    <string name="settings_title">投資組合與手錶設定</string>
+    <string name="settings_base_currency">基準計價貨幣</string>
+    <string name="settings_color_convention">漲跌顏色慣例</string>
+    <string name="settings_color_tw">台股 / 亞洲慣例 (紅漲綠跌)</string>
+    <string name="settings_color_us">美股 / 國際慣例 (綠漲紅跌)</string>
+    <string name="settings_preferred_metric">手錶複雜功能與首選指標</string>
+    <string name="settings_metric_total">累計總未實現報酬 (相較成本)</string>
+    <string name="settings_metric_1d">當日漲跌 (1D)</string>
+</resources>

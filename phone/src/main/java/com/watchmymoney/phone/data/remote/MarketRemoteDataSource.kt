@@ -1,14 +1,15 @@
 package com.watchmymoney.phone.data.remote
 
-import com.watchmymoney.phone.data.remote.dto.ExchangeRateResponse
-import com.watchmymoney.phone.data.remote.dto.FinnhubQuoteResponse
+import com.watchmymoney.phone.data.local.HistoricalPriceDao
+import com.watchmymoney.phone.data.local.HistoricalPriceEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONObject
+import java.util.Locale
 import java.util.concurrent.TimeUnit
+import kotlin.math.abs
 
 data class StockQuote(
     val currentPrice: Double,
@@ -16,6 +17,9 @@ data class StockQuote(
     val todayPnLPercent: Double,
     val highPrice: Double = 0.0,
     val lowPrice: Double = 0.0,
+    val shortName: String = "",
+    val currency: String = "",
+    val isMarketOpen: Boolean = false,
     val historicalCloses: List<DailyClose> = emptyList()
 )
 
@@ -25,95 +29,134 @@ data class DailyClose(
 )
 
 class MarketRemoteDataSource(
-    private val proxyBaseUrl: String = System.getenv("CLOUDFLARE_PROXY_URL") ?: "https://wealth-proxy.b-wang.workers.dev/",
-    private val proxySecret: String = System.getenv("CLOUDFLARE_PROXY_SECRET") ?: "wealth-manager-secret-key-2024",
+    private val historicalPriceDao: HistoricalPriceDao? = null,
     private val okHttpClient: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
         .build(),
-    private val json: Json = Json { ignoreUnknownKeys = true }
+    private val currentTimeProvider: () -> Long = { System.currentTimeMillis() }
 ) {
 
+    companion object {
+        private const val CACHE_TTL_MS = 20 * 60 * 60 * 1000L // 20 hours
+    }
+
     suspend fun getQuote(symbol: String): Result<StockQuote> = withContext(Dispatchers.IO) {
+        val cleanSymbol = symbol.trim().uppercase(Locale.US)
         try {
-            // Taiwan equities (.TW / .TWO) or fallback to Yahoo Finance
-            if (symbol.endsWith(".TW", ignoreCase = true) || symbol.endsWith(".TWO", ignoreCase = true)) {
-                val yahooQuote = fetchYahooFinanceQuote(symbol)
-                if (yahooQuote != null && yahooQuote.currentPrice > 0.0) {
-                    return@withContext Result.success(yahooQuote)
+            val cachedEntities = historicalPriceDao?.getClosesForSymbol(cleanSymbol).orEmpty()
+            val nowMs = currentTimeProvider()
+            val hasRecentCache = cachedEntities.isNotEmpty() &&
+                (nowMs - cachedEntities.last().updatedAtMillis) < CACHE_TTL_MS
+
+            if (hasRecentCache) {
+                // Tier 1: Fetch lightweight 1D intraday quote first
+                val intradayQuote = fetchYahooChart(cleanSymbol, range = "1d", interval = "5m")
+                if (intradayQuote != null && intradayQuote.currentPrice > 0.0) {
+                    val cachedCloses = cachedEntities.map { DailyClose(it.timestampSeconds, it.closePrice) }
+                    if (isCacheConsistentWithPreviousClose(cachedCloses, intradayQuote.previousClose)) {
+                        return@withContext Result.success(
+                            intradayQuote.copy(historicalCloses = cachedCloses)
+                        )
+                    }
                 }
             }
 
-            // Try Cloudflare Proxy with Finnhub
-            val finnhubQuote = fetchFinnhubQuote(symbol)
-            if (finnhubQuote != null && finnhubQuote.currentPrice > 0.0) {
-                val historical = fetchYahooHistoricalCloses(symbol)
-                val quote = StockQuote(
-                    currentPrice = finnhubQuote.currentPrice,
-                    previousClose = if (finnhubQuote.previousClosePrice > 0.0) finnhubQuote.previousClosePrice else finnhubQuote.currentPrice,
-                    todayPnLPercent = finnhubQuote.changePercent,
-                    highPrice = finnhubQuote.highPrice,
-                    lowPrice = finnhubQuote.lowPrice,
-                    historicalCloses = historical
-                )
-                return@withContext Result.success(quote)
+            // Tier 2: Fetch full 1Y daily chart and update local cache
+            val fullQuote = fetchYahooChart(cleanSymbol, range = "1y", interval = "1d")
+            if (fullQuote != null && fullQuote.currentPrice > 0.0) {
+                if (historicalPriceDao != null && fullQuote.historicalCloses.isNotEmpty()) {
+                    val entities = fullQuote.historicalCloses.map {
+                        HistoricalPriceEntity(
+                            symbol = cleanSymbol,
+                            timestampSeconds = it.timestampSeconds,
+                            closePrice = it.closePrice,
+                            updatedAtMillis = nowMs
+                        )
+                    }
+                    historicalPriceDao.replaceClosesForSymbol(cleanSymbol, entities)
+                }
+                return@withContext Result.success(fullQuote)
             }
 
-            // Direct fallback to Yahoo Finance
-            val fallback = fetchYahooFinanceQuote(symbol)
-            if (fallback != null && fallback.currentPrice > 0.0) {
-                return@withContext Result.success(fallback)
-            }
-
-            Result.failure(Exception("Could not retrieve market quote for $symbol"))
+            Result.failure(Exception("Could not retrieve market quote for $cleanSymbol"))
         } catch (e: Exception) {
             Result.failure(e)
         }
     }
 
     suspend fun getExchangeRates(baseCurrency: String = "USD"): Map<String, Double> = withContext(Dispatchers.IO) {
+        // Rates returned are always 1 USD -> X Currency (to match PortfolioMathEngine expectations)
         try {
-            val url = "${proxyBaseUrl.trimEnd('/')}/exchangerate/latest/$baseCurrency"
+            val url = "https://open.er-api.com/v6/latest/USD"
             val request = Request.Builder()
                 .url(url)
-                .header("x-proxy-secret", proxySecret)
+                .header("User-Agent", "Mozilla/5.0")
                 .build()
 
             okHttpClient.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
-                    val bodyStr = response.body?.string() ?: return@withContext emptyMap()
-                    val parsed = json.decodeFromString<ExchangeRateResponse>(bodyStr)
-                    return@withContext parsed.conversion_rates
+                    val bodyStr = response.body?.string()
+                    if (!bodyStr.isNullOrBlank()) {
+                        val root = JSONObject(bodyStr)
+                        val ratesObj = root.optJSONObject("rates")
+                        if (ratesObj != null) {
+                            val map = mutableMapOf<String, Double>()
+                            val keys = ratesObj.keys()
+                            while (keys.hasNext()) {
+                                val k = keys.next()
+                                val v = ratesObj.optDouble(k, Double.NaN)
+                                if (!v.isNaN() && v > 0.0) {
+                                    map[k.uppercase(Locale.US)] = v
+                                }
+                            }
+                            if (map.isNotEmpty()) {
+                                return@withContext map
+                            }
+                        }
+                    }
                 }
             }
         } catch (_: Exception) {
         }
-        // Fallback default FX
+
+        // Secondary fallback via Yahoo Finance FX pairs (USDTWD=X, USDEUR=X, USDJPY=X)
+        val rates = mutableMapOf("USD" to 1.0)
+        val pairs = mapOf(
+            "TWD" to "USDTWD=X",
+            "EUR" to "USDEUR=X",
+            "JPY" to "USDJPY=X"
+        )
+        for ((currency, ticker) in pairs) {
+            val quote = fetchYahooChart(ticker, range = "1d", interval = "1d")
+            if (quote != null && quote.currentPrice > 0.0) {
+                rates[currency] = quote.currentPrice
+            }
+        }
+
+        if (rates.size > 1) {
+            return@withContext rates
+        }
+
+        // Offline static fallback FX
         mapOf("USD" to 1.0, "TWD" to 32.0, "EUR" to 0.92, "JPY" to 153.0)
     }
 
-    private fun fetchFinnhubQuote(symbol: String): FinnhubQuoteResponse? {
-        return try {
-            val url = "${proxyBaseUrl.trimEnd('/')}/finnhub/quote?symbol=$symbol"
-            val request = Request.Builder()
-                .url(url)
-                .header("x-proxy-secret", proxySecret)
-                .build()
-
-            okHttpClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val body = response.body?.string() ?: return null
-                    json.decodeFromString<FinnhubQuoteResponse>(body)
-                } else null
-            }
-        } catch (_: Exception) {
-            null
-        }
+    internal fun isCacheConsistentWithPreviousClose(
+        cachedCloses: List<DailyClose>,
+        livePreviousClose: Double
+    ): Boolean {
+        if (cachedCloses.size < 2 || livePreviousClose <= 0.0) return false
+        val lastClose = cachedCloses.last().closePrice
+        val secondLastClose = cachedCloses[cachedCloses.size - 2].closePrice
+        val tolerance = livePreviousClose * 0.01 // 1% tolerance for minor settlement adjustments
+        return abs(lastClose - livePreviousClose) <= tolerance ||
+            abs(secondLastClose - livePreviousClose) <= tolerance
     }
 
-    private fun fetchYahooFinanceQuote(symbol: String): StockQuote? {
+    private fun fetchYahooChart(symbol: String, range: String, interval: String): StockQuote? {
         return try {
-            val url = "https://query2.finance.yahoo.com/v8/finance/chart/$symbol?range=1y&interval=1d"
+            val url = "https://query2.finance.yahoo.com/v8/finance/chart/$symbol?range=$range&interval=$interval"
             val request = Request.Builder()
                 .url(url)
                 .header("User-Agent", "Mozilla/5.0")
@@ -125,19 +168,38 @@ class MarketRemoteDataSource(
 
                 val root = JSONObject(jsonStr)
                 val chart = root.getJSONObject("chart")
-                val result = chart.getJSONArray("result").getJSONObject(0)
+                val resultArray = chart.optJSONArray("result") ?: return null
+                if (resultArray.length() == 0) return null
+                val result = resultArray.getJSONObject(0)
                 val meta = result.getJSONObject("meta")
-                val currentPrice = meta.getDouble("regularMarketPrice")
-                val previousClose = meta.optDouble("chartPreviousClose", currentPrice)
-                val todayPnLPercent = if (previousClose > 0.0) ((currentPrice - previousClose) / previousClose) * 100 else 0.0
 
-                val closes = parseYahooCloses(result)
+                val currentPrice = meta.optDouble("regularMarketPrice", 0.0)
+                if (currentPrice <= 0.0) return null
+
+                val previousClose = meta.optDouble(
+                    "previousClose",
+                    meta.optDouble("chartPreviousClose", currentPrice)
+                )
+                val todayPnLPercent = if (previousClose > 0.0) {
+                    ((currentPrice - previousClose) / previousClose) * 100.0
+                } else 0.0
+
+                val shortName = meta.optString("shortName", meta.optString("longName", symbol))
+                val currency = meta.optString("currency", "")
+                val marketState = meta.optString("marketState", "CLOSED")
+                val isMarketOpen = marketState.equals("REGULAR", ignoreCase = true)
+
+                val closes = if (interval == "1d") parseYahooCloses(result) else emptyList()
+
                 StockQuote(
                     currentPrice = currentPrice,
                     previousClose = previousClose,
                     todayPnLPercent = todayPnLPercent,
                     highPrice = meta.optDouble("regularMarketDayHigh", currentPrice),
                     lowPrice = meta.optDouble("regularMarketDayLow", currentPrice),
+                    shortName = shortName,
+                    currency = currency,
+                    isMarketOpen = isMarketOpen,
                     historicalCloses = closes
                 )
             }
@@ -146,33 +208,15 @@ class MarketRemoteDataSource(
         }
     }
 
-    private fun fetchYahooHistoricalCloses(symbol: String): List<DailyClose> {
-        return try {
-            val url = "https://query2.finance.yahoo.com/v8/finance/chart/$symbol?range=1y&interval=1d"
-            val request = Request.Builder()
-                .url(url)
-                .header("User-Agent", "Mozilla/5.0")
-                .build()
-
-            okHttpClient.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) return emptyList()
-                val jsonStr = response.body?.string() ?: return emptyList()
-                val root = JSONObject(jsonStr)
-                val result = root.getJSONObject("chart").getJSONArray("result").getJSONObject(0)
-                parseYahooCloses(result)
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
     private fun parseYahooCloses(resultJson: JSONObject): List<DailyClose> {
         val list = mutableListOf<DailyClose>()
         try {
-            val timestamps = resultJson.getJSONArray("timestamp")
-            val indicators = resultJson.getJSONObject("indicators")
-            val quoteObj = indicators.getJSONArray("quote").getJSONObject(0)
-            val closeArray = quoteObj.getJSONArray("close")
+            val timestamps = resultJson.optJSONArray("timestamp") ?: return emptyList()
+            val indicators = resultJson.optJSONObject("indicators") ?: return emptyList()
+            val quoteArray = indicators.optJSONArray("quote") ?: return emptyList()
+            if (quoteArray.length() == 0) return emptyList()
+            val quoteObj = quoteArray.getJSONObject(0)
+            val closeArray = quoteObj.optJSONArray("close") ?: return emptyList()
 
             for (i in 0 until timestamps.length()) {
                 val t = timestamps.getLong(i)

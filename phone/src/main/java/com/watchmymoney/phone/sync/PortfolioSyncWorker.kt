@@ -9,9 +9,12 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import com.watchmymoney.model.PortfolioSnapshotDto
+import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.phone.data.local.AppDatabase
 import com.watchmymoney.phone.data.remote.MarketRemoteDataSource
 import com.watchmymoney.phone.data.remote.StockQuote
+import com.watchmymoney.phone.data.repository.PhonePortfolioRepository
 import com.watchmymoney.phone.logic.PortfolioMathEngine
 import com.watchmymoney.phone.widget.PortfolioGlanceWidget
 import java.util.concurrent.TimeUnit
@@ -22,28 +25,43 @@ class PortfolioSyncWorker(
 ) : CoroutineWorker(appContext, workerParams) {
 
     private val database = AppDatabase.getDatabase(appContext)
-    private val remoteDataSource = MarketRemoteDataSource()
+    private val repository = PhonePortfolioRepository.getInstance(appContext)
+    private val remoteDataSource = MarketRemoteDataSource(
+        historicalPriceDao = database.historicalPriceDao()
+    )
     private val mathEngine = PortfolioMathEngine()
     private val wearDataSender = WearDataSender(appContext)
 
     override suspend fun doWork(): Result {
         return try {
+            val settings = repository.getSettings()
             val holdings = database.holdingDao().getAllHoldingsList()
+
             if (holdings.isEmpty()) {
                 val emptySnapshot = mathEngine.calculateSnapshot(
                     holdings = emptyList(),
                     quotes = emptyMap(),
-                    fxRates = emptyMap()
+                    fxRates = emptyMap(),
+                    baseCurrency = settings.baseCurrency,
+                    colorConvention = settings.colorConvention,
+                    preferredMetric = settings.preferredMetric
                 )
+                repository.saveSnapshot(emptySnapshot)
                 wearDataSender.sendSnapshot(emptySnapshot)
-                updateWidgetData(0.0, 0.0, 0.0, "USD", System.currentTimeMillis())
+                updateWidgetData(emptySnapshot)
                 return Result.success()
             }
 
             val quotes = mutableMapOf<String, StockQuote>()
             for (holding in holdings) {
                 val quoteResult = remoteDataSource.getQuote(holding.symbol)
-                quoteResult.onSuccess { quotes[holding.symbol] = it }
+                quoteResult.onSuccess { quote ->
+                    quotes[holding.symbol] = quote
+                    // Backfill company name if user left it equal to symbol
+                    if (holding.name.equals(holding.symbol, ignoreCase = true) && quote.shortName.isNotBlank()) {
+                        database.holdingDao().updateHolding(holding.copy(name = quote.shortName))
+                    }
+                }
             }
 
             // Guard against overwriting live valuations with cost basis on complete network failure
@@ -51,22 +69,21 @@ class PortfolioSyncWorker(
                 return Result.retry()
             }
 
-            val fxRates = remoteDataSource.getExchangeRates("USD")
+            val fxRates = remoteDataSource.getExchangeRates(settings.baseCurrency)
             val snapshot = mathEngine.calculateSnapshot(
                 holdings = holdings,
                 quotes = quotes,
                 fxRates = fxRates,
-                baseCurrency = "USD"
+                baseCurrency = settings.baseCurrency,
+                colorConvention = settings.colorConvention,
+                preferredMetric = settings.preferredMetric
             )
 
+            // Persist snapshot locally on phone for instant UI & Widget rendering
+            repository.saveSnapshot(snapshot)
+
             // Update Glance Widget
-            updateWidgetData(
-                totalValue = snapshot.totalValue,
-                todayPnLAmount = snapshot.todayPnLAmount,
-                todayPnLPercent = snapshot.todayPnLPercent,
-                baseCurrency = snapshot.baseCurrency,
-                timestamp = snapshot.timestampMillis
-            )
+            updateWidgetData(snapshot)
 
             // Push to Wear OS Smartwatch
             wearDataSender.sendSnapshot(snapshot)
@@ -77,20 +94,22 @@ class PortfolioSyncWorker(
         }
     }
 
-    private suspend fun updateWidgetData(
-        totalValue: Double,
-        todayPnLAmount: Double,
-        todayPnLPercent: Double,
-        baseCurrency: String,
-        timestamp: Long
-    ) {
+    private suspend fun updateWidgetData(snapshot: PortfolioSnapshotDto) {
+        val isTotalPreferred = snapshot.preferredMetric == WearSyncConstants.METRIC_TOTAL
+        val displayPnLAmount = if (isTotalPreferred) snapshot.totalReturnAmount else snapshot.todayPnLAmount
+        val displayPnLPercent = if (isTotalPreferred) snapshot.totalReturnRate else snapshot.todayPnLPercent
+
         val prefs = applicationContext.getSharedPreferences("portfolio_widget_prefs", Context.MODE_PRIVATE)
         prefs.edit()
-            .putFloat("total_value", totalValue.toFloat())
-            .putFloat("today_pnl_amount", todayPnLAmount.toFloat())
-            .putFloat("today_pnl_percent", todayPnLPercent.toFloat())
-            .putString("base_currency", baseCurrency)
-            .putLong("timestamp", timestamp)
+            .putFloat("total_value", snapshot.totalValue.toFloat())
+            .putFloat("today_pnl_amount", snapshot.todayPnLAmount.toFloat())
+            .putFloat("today_pnl_percent", snapshot.todayPnLPercent.toFloat())
+            .putFloat("display_pnl_amount", displayPnLAmount.toFloat())
+            .putFloat("display_pnl_percent", displayPnLPercent.toFloat())
+            .putString("base_currency", snapshot.baseCurrency)
+            .putString("color_convention", snapshot.colorConvention)
+            .putString("preferred_metric", snapshot.preferredMetric)
+            .putLong("timestamp", snapshot.timestampMillis)
             .commit()
 
         PortfolioGlanceWidget().updateAll(applicationContext)
