@@ -7,7 +7,7 @@ SCREENSHOTS_DIR = r"C:\Users\b\.gemini\antigravity\brain\6206194a-4011-4cb4-ba79
 ADB = r"C:\Users\b\AppData\Local\Android\Sdk\platform-tools\adb.exe"
 
 def adb_cmd(args):
-    return subprocess.run([ADB] + args, capture_output=True, text=True)
+    return subprocess.run([ADB, "-s", "emulator-5554"] + args, capture_output=True, text=True)
 
 def dump_xml():
     adb_cmd(["shell", "rm", "-f", "/sdcard/ui.xml"])
@@ -114,7 +114,7 @@ def run():
     adb_cmd(["shell", "input", "text", "10"])
     time.sleep(0.4)
     xml_str = dump_xml()
-    tap_element(xml_str, text="Avg Cost Per Share")
+    tap_element(xml_str, text="Avg Cost")
     time.sleep(0.4)
     adb_cmd(["shell", "input", "text", "120"])
     time.sleep(0.5)
@@ -140,7 +140,7 @@ def run():
     adb_cmd(["shell", "input", "text", "100"])
     time.sleep(0.4)
     xml_str = dump_xml()
-    tap_element(xml_str, text="Avg Cost Per Share")
+    tap_element(xml_str, text="Avg Cost")
     time.sleep(0.4)
     adb_cmd(["shell", "input", "text", "900"])
     time.sleep(0.5)

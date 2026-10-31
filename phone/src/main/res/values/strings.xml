@@ -22,8 +22,8 @@
 
     <string name="field_symbol_label">Symbol (e.g. NVDA, 2330.TW)</string>
     <string name="field_name_label">Company Name (Auto-filled if blank)</string>
-    <string name="field_shares_label">Shares (e.g. 100 or 0.5)</string>
-    <string name="field_cost_basis_label">Avg Cost Per Share</string>
+    <string name="field_shares_label">Shares (e.g. 100)</string>
+    <string name="field_cost_basis_label">Avg Cost / Share</string>
     <string name="field_currency_label">Asset Currency</string>
 
     <string name="settings_title">Portfolio &amp; Watch Settings</string>

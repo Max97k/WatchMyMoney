@@ -1,10 +1,13 @@
 package com.watchmymoney.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -16,6 +19,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,10 +80,11 @@ fun MainScreen(
     AppScaffold(
         timeText = { TimeText() }
     ) {
-        SwipeDismissableNavHost(
-            navController = navController,
-            startDestination = startDestination
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            SwipeDismissableNavHost(
+                navController = navController,
+                startDestination = startDestination
+            ) {
             composable("ticker") {
                 val currentConfig by viewModel.userConfig.collectAsStateWithLifecycle()
                 val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
@@ -180,7 +186,22 @@ fun MainScreen(
                 }
             }
         }
+
+        // Top Vignette Gradient: 32.dp height scrim (Color.Black -> Color.Transparent)
+        // Ensures elements smoothly fade out as they scroll behind TimeText
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(32.dp)
+                .align(Alignment.TopCenter)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color.Black, Color.Transparent)
+                    )
+                )
+        )
     }
+}
 }
 
 @Composable

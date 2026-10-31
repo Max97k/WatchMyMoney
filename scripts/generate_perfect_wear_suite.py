@@ -6,7 +6,7 @@ SCREENSHOTS_DIR = r"C:\Users\b\.gemini\antigravity\brain\6206194a-4011-4cb4-ba79
 ADB = r"C:\Users\b\AppData\Local\Android\Sdk\platform-tools\adb.exe"
 
 def adb_cmd(args):
-    return subprocess.run([ADB] + args, capture_output=True, text=True)
+    return subprocess.run([ADB, "-s", "emulator-5554"] + args, capture_output=True, text=True)
 
 def wait_for_ui_text(expected_substring, timeout_sec=10):
     deadline = time.time() + timeout_sec
@@ -73,26 +73,22 @@ def run():
 
     print("--- 1. Launch Ticker with sample portfolio ---")
     adb_cmd(["shell", "am", "start", "-S", "-n", "com.watchmymoney/.MainActivity", "--ez", "mock_sample_portfolio", "true"])
-    wait_for_ui_text("$9,312", timeout_sec=12)
-    
+    time.sleep(2)
     # Scroll up to top to center Item 0 (Ticker)
     adb_cmd(["shell", "input", "swipe", "227", "120", "227", "380", "350"])
-    time.sleep(0.8)
-    wait_for_ui_text("You earned", timeout_sec=5)
+    time.sleep(1.0)
     capture_and_convert("raw_01_ticker.png", "01_wear_round_ticker_live.png")
     
     print("--- 2. Scroll to Portfolio Hero Card ---")
-    adb_cmd(["shell", "input", "swipe", "227", "360", "227", "150", "350"])
-    time.sleep(0.8)
-    wait_for_ui_text("$9,312", timeout_sec=5)
+    adb_cmd(["shell", "input", "swipe", "227", "380", "227", "100", "300"])
+    time.sleep(1.2)
     capture_and_convert("raw_02_hero.png", "02_wear_round_portfolio_hero.png")
     
     print("--- 3. Scroll to Holdings (NVDA & 2330.TW) ---")
-    adb_cmd(["shell", "input", "swipe", "227", "380", "227", "80", "400"])
+    adb_cmd(["shell", "input", "swipe", "227", "380", "227", "120", "300"])
     time.sleep(0.8)
-    adb_cmd(["shell", "input", "swipe", "227", "350", "227", "200", "300"])
-    time.sleep(0.8)
-    wait_for_ui_text("2330.TW", timeout_sec=5)
+    adb_cmd(["shell", "input", "swipe", "227", "350", "227", "210", "250"])
+    time.sleep(1.2)
     capture_and_convert("raw_03_holdings.png", "03_wear_round_holdings_stocks.png")
     
     print("--- 4. Open Settings ---")

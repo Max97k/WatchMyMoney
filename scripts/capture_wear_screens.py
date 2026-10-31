@@ -53,41 +53,41 @@ def convert_to_circular_watch(src_path, dst_path):
     print(f"[OK] Generated circular watch: {dst_path}")
 
 def run_suite():
-    print("--- 1. Capture Portfolio Hero Card ---")
+    print("--- 1. Capture Live 60fps Microsecond Ticker ---")
     adb("shell am start -S -n com.watchmymoney/.MainActivity --ez mock_sample_portfolio true")
     time.sleep(2)
-    # Scroll slightly to center the portfolio hero card
-    adb("shell input swipe 227 400 227 250 300")
+    # Scroll up to top to ensure Ticker is centered
+    adb("shell input swipe 227 120 227 380 350")
     time.sleep(1)
-    raw = capture_screen("raw_wear_portfolio_hero.png")
-    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\01_wear_round_portfolio_hero.png")
-    
-    print("--- 2. Capture Holdings List (NVDA & TSMC) ---")
-    # Scroll down to display both NVDA and TSMC holdings
-    adb("shell input swipe 227 400 227 180 300")
-    time.sleep(1)
-    raw = capture_screen("raw_wear_holdings.png")
-    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\02_wear_round_holdings_list.png")
+    raw = capture_screen("raw_01_ticker.png")
+    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\01_wear_round_ticker_live.png")
 
-    print("--- 3. Capture Live 60fps Microsecond Ticker ---")
-    # Scroll back up to the top
-    adb("shell input swipe 227 100 227 420 300")
-    time.sleep(0.5)
-    adb("shell input swipe 227 100 227 420 300")
-    time.sleep(1)
-    raw = capture_screen("raw_wear_ticker.png")
-    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\03_wear_round_ticker_live.png")
+    print("--- 2. Capture Portfolio Hero Card ---")
+    # Scroll from ticker down to hero card
+    adb("shell input swipe 227 380 227 100 300")
+    time.sleep(1.2)
+    raw = capture_screen("raw_02_hero.png")
+    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\02_wear_round_portfolio_hero.png")
+    
+    print("--- 3. Capture Holdings List (NVDA & 2330.TW) ---")
+    # Scroll all the way down to display both NVDA and 2330.TW holdings
+    adb("shell input swipe 227 380 227 120 300")
+    time.sleep(0.8)
+    adb("shell input swipe 227 350 227 210 250")
+    time.sleep(1.2)
+    raw = capture_screen("raw_03_holdings.png")
+    convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\03_wear_round_holdings_stocks.png")
 
     print("--- 4. Capture Settings Screen ---")
     adb("shell am start -S -n com.watchmymoney/.MainActivity --es route settings")
     time.sleep(1.5)
-    raw = capture_screen("raw_wear_settings.png")
+    raw = capture_screen("raw_04_settings.png")
     convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\04_wear_round_settings.png")
 
     print("--- 5. Capture Onboarding Screen (Empty Salary Numpad) ---")
     adb("shell am start -S -n com.watchmymoney/.MainActivity --es route onboarding")
     time.sleep(1.5)
-    raw = capture_screen("raw_wear_onboarding.png")
+    raw = capture_screen("raw_05_onboarding.png")
     convert_to_circular_watch(raw, f"{SCREENSHOTS_DIR}\\05_wear_round_onboarding.png")
 
 if __name__ == "__main__":

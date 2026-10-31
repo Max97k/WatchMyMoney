@@ -22,8 +22,8 @@
 
     <string name="field_symbol_label">股票代碼 (例: NVDA, 2330.TW)</string>
     <string name="field_name_label">標的名稱 (若留空將自動帶入)</string>
-    <string name="field_shares_label">持股股數 (例: 100 或 0.5)</string>
-    <string name="field_cost_basis_label">每股平均成本</string>
+    <string name="field_shares_label">持股股數</string>
+    <string name="field_cost_basis_label">每股均價</string>
     <string name="field_currency_label">計價貨幣</string>
 
     <string name="settings_title">投資組合與手錶設定</string>
