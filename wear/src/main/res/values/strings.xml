@@ -26,7 +26,7 @@
     <string name="title_portfolio">Portfolio</string>
     <string name="portfolio_empty_title">No Portfolio Data</string>
     <string name="portfolio_empty_subtitle">Add holdings in the WatchMyMoney phone app to sync</string>
-    <string name="portfolio_cycle_horizon">Period: %1$s (Tap to switch)</string>
+    <string name="portfolio_cycle_horizon">Period: %1$s</string>
     <string name="portfolio_holdings_header">HOLDINGS (%1$d)</string>
     <string name="portfolio_cost_basis_label">Cost: %1$s</string>
 </resources>

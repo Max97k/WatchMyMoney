@@ -2,6 +2,8 @@ package com.watchmymoney.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -79,7 +81,7 @@ fun MainScreen(
         ) {
             composable("ticker") {
                 val currentConfig by viewModel.userConfig.collectAsStateWithLifecycle()
-                val listState = rememberScalingLazyListState()
+                val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
                 val scope = rememberCoroutineScope()
 
                 LaunchedEffect(initialRoute) {
@@ -117,7 +119,7 @@ fun MainScreen(
             composable("settings") {
                 val currentConfig by viewModel.userConfig.collectAsStateWithLifecycle()
                 currentConfig?.let { cfg ->
-                    val listState = rememberScalingLazyListState()
+                    val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
                     ScreenScaffold(
                         scrollState = listState
                     ) {
@@ -143,7 +145,7 @@ fun MainScreen(
 
             composable("onboarding") {
                 val currentConfig by viewModel.userConfig.collectAsStateWithLifecycle()
-                val listState = rememberScalingLazyListState()
+                val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
                 ScreenScaffold(
                     scrollState = listState
                 ) {
@@ -167,7 +169,7 @@ fun MainScreen(
             }
 
             composable("portfolio_detail") {
-                val listState = rememberScalingLazyListState()
+                val listState = rememberScalingLazyListState(initialCenterItemIndex = 0)
                 ScreenScaffold(
                     scrollState = listState
                 ) {
@@ -185,7 +187,7 @@ fun MainScreen(
 fun UnifiedDashboardScreen(
     userConfig: UserConfig,
     snapshot: PortfolioSnapshotDto?,
-    listState: ScalingLazyListState = rememberScalingLazyListState(),
+    listState: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0),
     onEditSalaryOrSettingsClick: () -> Unit,
     onScrollToPortfolioClick: () -> Unit
 ) {
@@ -207,12 +209,12 @@ fun UnifiedDashboardScreen(
     var selectedHorizon by remember(defaultHorizon) { mutableStateOf(defaultHorizon) }
 
     ScalingLazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 8.dp),
+        modifier = Modifier.fillMaxSize(),
         state = listState,
+        autoCentering = null,
+        contentPadding = PaddingValues(top = 28.dp, bottom = 36.dp, start = 10.dp, end = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Index 0: Live Salary Ticker Section (Pauses 60fps loop when scrolled off screen)
         item(key = "salary_ticker_section") {

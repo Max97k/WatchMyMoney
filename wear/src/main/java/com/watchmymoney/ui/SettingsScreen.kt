@@ -3,9 +3,9 @@ package com.watchmymoney.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.AttachMoney
@@ -35,7 +35,7 @@ fun SettingsScreen(
     onCurrencyChange: (String) -> Unit,
     onResetHourChange: (Int) -> Unit,
     onPortfolioClick: (() -> Unit)? = null,
-    listState: androidx.wear.compose.foundation.lazy.ScalingLazyListState = rememberScalingLazyListState()
+    listState: androidx.wear.compose.foundation.lazy.ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 ) {
     val currencyOptions = listOf("$", "NT$", "€", "£", "¥", "₩")
     val resetHourOptions = listOf(0, 6, 8, 9, 12, 18, 21)
@@ -46,10 +46,10 @@ fun SettingsScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         ScalingLazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxSize(),
             state = listState,
+            autoCentering = null,
+            contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp, start = 10.dp, end = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {

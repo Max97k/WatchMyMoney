@@ -1,13 +1,19 @@
 package com.watchmymoney.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Edit
@@ -21,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,8 +38,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
-import androidx.wear.compose.material3.Card
-import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
@@ -45,6 +50,7 @@ import androidx.wear.compose.material3.Text
 import com.watchmymoney.R
 import com.watchmymoney.logic.SalaryCalculator
 import com.watchmymoney.logic.TimeProvider
+import java.util.Locale
 
 @Composable
 fun TickerScreen(
@@ -128,6 +134,8 @@ fun TickerScreen(
 
             TickerContentColumn(
                 earnedAmount = earnedAmount,
+                dailyProgress = dailyProgress,
+                showInlineProgress = false,
                 currencySymbol = currencySymbol,
                 onEditClick = onEditClick,
                 onPortfolioClick = onPortfolioClick
@@ -160,52 +168,62 @@ private fun SalaryDashboardCard(
         return
     }
 
-    Card(
-        onClick = onEditClick,
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+    // Floating OLED-first hero layout (no boxy rectangular card background clipping on circular watch screens)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp, horizontal = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 6.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            TickerContentColumn(
-                earnedAmount = earnedAmount,
-                currencySymbol = currencySymbol,
-                onEditClick = onEditClick,
-                onPortfolioClick = onPortfolioClick
-            )
-            LinearProgressIndicator(
-                progress = { dailyProgress },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp)
-            )
-        }
+        TickerContentColumn(
+            earnedAmount = earnedAmount,
+            dailyProgress = dailyProgress,
+            showInlineProgress = true,
+            currencySymbol = currencySymbol,
+            onEditClick = onEditClick,
+            onPortfolioClick = onPortfolioClick
+        )
     }
 }
 
 @Composable
 private fun TickerContentColumn(
     earnedAmount: Double,
+    dailyProgress: Float,
+    showInlineProgress: Boolean,
     currencySymbol: String,
     onEditClick: () -> Unit,
     onPortfolioClick: (() -> Unit)?
 ) {
     Column(
-        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Text(
-            text = stringResource(R.string.label_you_earned),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.secondary
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.label_you_earned),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            if (showInlineProgress) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%.0f%%", dailyProgress * 100f),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
 
         val intPart = earnedAmount.toLong()
         val fraction = kotlin.math.abs(earnedAmount - intPart)
@@ -244,32 +262,43 @@ private fun TickerContentColumn(
             )
         }
 
+        if (showInlineProgress) {
+            Spacer(modifier = Modifier.height(6.dp))
+            LinearProgressIndicator(
+                progress = { dailyProgress },
+                modifier = Modifier
+                    .width(96.dp)
+                    .height(4.dp)
+                    .clip(CircleShape)
+            )
+        }
+
         Row(
-            modifier = Modifier.padding(top = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             FilledTonalIconButton(
                 onClick = onEditClick,
-                modifier = Modifier.size(48.dp),
+                modifier = Modifier.size(44.dp),
                 shapes = IconButtonDefaults.animatedShapes()
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Edit,
                     contentDescription = stringResource(R.string.action_edit),
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
             if (onPortfolioClick != null) {
                 FilledTonalIconButton(
                     onClick = onPortfolioClick,
-                    modifier = Modifier.size(48.dp),
+                    modifier = Modifier.size(44.dp),
                     shapes = IconButtonDefaults.animatedShapes()
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.TrendingUp,
                         contentDescription = stringResource(R.string.title_portfolio),
-                        modifier = Modifier.size(20.dp)
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }

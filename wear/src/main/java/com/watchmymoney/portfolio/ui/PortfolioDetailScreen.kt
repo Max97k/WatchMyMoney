@@ -4,12 +4,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.runtime.Composable
@@ -19,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,7 +55,7 @@ import kotlin.math.abs
 @Composable
 fun PortfolioDetailScreen(
     snapshot: PortfolioSnapshotDto?,
-    listState: ScalingLazyListState = rememberScalingLazyListState()
+    listState: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)
 ) {
     val defaultHorizon = remember(snapshot?.preferredMetric, snapshot?.totalCostBasis) {
         if (snapshot?.preferredMetric == WearSyncConstants.METRIC_TOTAL && (snapshot.totalCostBasis > 0.0)) {
@@ -68,11 +72,12 @@ fun PortfolioDetailScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         ScalingLazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxSize(),
             state = listState,
-            horizontalAlignment = Alignment.CenterHorizontally
+            autoCentering = null,
+            contentPadding = PaddingValues(top = 28.dp, bottom = 36.dp, start = 10.dp, end = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             portfolioDashboardItems(
                 snapshot = snapshot,
@@ -150,14 +155,13 @@ fun ScalingLazyListScope.portfolioDashboardItems(
         )
     }
 
-    // 48dp Accessible Horizon Cycle Button (No gesture conflict with rotary vertical scroll)
+    // 48dp Accessible Horizon Cycle Button (Concise label without ellipsis truncation)
     item(key = "portfolio_horizon_button") {
         FilledTonalButton(
             onClick = onCycleHorizon,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
-                .padding(vertical = 2.dp),
+                .height(44.dp),
             label = {
                 Text(
                     text = stringResource(R.string.portfolio_cycle_horizon, selectedHorizon),
@@ -180,7 +184,7 @@ fun ScalingLazyListScope.portfolioDashboardItems(
             text = stringResource(R.string.portfolio_holdings_header, snapshot.items.size),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
+            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
         )
     }
 
@@ -193,7 +197,6 @@ fun ScalingLazyListScope.portfolioDashboardItems(
             colorConvention = snapshot.colorConvention,
             onClick = onCycleHorizon
         )
-        Spacer(modifier = Modifier.height(4.dp))
     }
 }
 
@@ -232,6 +235,7 @@ fun PortfolioWatchHeroCard(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -250,20 +254,24 @@ fun PortfolioWatchHeroCard(
             Text(
                 text = totalStr,
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
             )
             Text(
                 text = "$selectedHorizon: $pnlStr",
                 style = MaterialTheme.typography.bodySmall,
                 color = pnlColor,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             if (snapshot.totalCostBasis > 0.0) {
                 val costStr = "$currSymbol${String.format(Locale.US, "%,.0f", snapshot.totalCostBasis)}"
                 Text(
                     text = stringResource(R.string.portfolio_cost_basis_label, costStr),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
                 )
             }
         }
@@ -308,6 +316,7 @@ private fun HoldingCardItem(
     Card(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -315,8 +324,10 @@ private fun HoldingCardItem(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(8.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            // Row 1: Symbol on left, Total Holding Valuation on right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -327,14 +338,19 @@ private fun HoldingCardItem(
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = "$baseSymbol${String.format(Locale.US, "%,.0f", item.holdingValueBaseCurrency)}",
                     style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
+            // Row 2: Shares & Price on left, Single-line Return Pill on right (prevents 3-line wrapping)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -343,14 +359,27 @@ private fun HoldingCardItem(
                 Text(
                     text = "$sharesStr sh @ ${priceFmt.format(item.nativeCurrentPrice)}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = String.format(Locale.US, "%s%.1f%% (%s%s%,.0f)", sign, abs(returnPercent), sign, baseSymbol, abs(returnAmount)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = returnColor,
-                    fontWeight = FontWeight.Medium
-                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(returnColor.copy(alpha = 0.16f))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = String.format(Locale.US, "%s%.1f%%", sign, abs(returnPercent)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = returnColor,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
     }

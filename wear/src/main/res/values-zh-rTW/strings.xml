@@ -26,7 +26,7 @@
     <string name="title_portfolio">投資組合</string>
     <string name="portfolio_empty_title">尚無投資組合資料</string>
     <string name="portfolio_empty_subtitle">請開啟手機端 WatchMyMoney 新增持倉並同步</string>
-    <string name="portfolio_cycle_horizon">週期：%1$s (輕觸切換)</string>
+    <string name="portfolio_cycle_horizon">週期：%1$s</string>
     <string name="portfolio_holdings_header">持倉明細 (%1$d)</string>
     <string name="portfolio_cost_basis_label">成本：%1$s</string>
 </resources>
