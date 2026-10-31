@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.Watch
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -68,7 +69,7 @@ fun PortfolioHeroCard(
     val posColor = if (colorConvention == WearSyncConstants.COLOR_CONVENTION_TW) Color(0xFFEF4444) else Color(0xFF10B981)
     val negColor = if (colorConvention == WearSyncConstants.COLOR_CONVENTION_TW) Color(0xFF10B981) else Color(0xFFEF4444)
     val gainColor = if (isPositive) posColor else negColor
-    val sign = if (isPositive) "+" else ""
+    val sign = if (isPositive) "+" else "-"
 
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -122,7 +123,7 @@ fun PortfolioHeroCard(
                         )
                     } else {
                         Text(
-                            text = stringResource(R.string.hero_watch_ready),
+                            text = "Standalone Mode",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f)
                         )
@@ -146,7 +147,7 @@ fun PortfolioHeroCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "$sign${percentFmt.format(pnlPercent)}% ($sign$baseSym${formatter.format(pnlAmount)})",
+                    text = "$sign${percentFmt.format(kotlin.math.abs(pnlPercent))}% ($sign$baseSym${formatter.format(kotlin.math.abs(pnlAmount))})",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = gainColor
@@ -170,14 +171,15 @@ fun PortfolioHeroCard(
             val horizons = listOf(
                 WearSyncConstants.HORIZON_TOTAL,
                 "1D",
-                "1W",
+                "5D",
                 "1M",
+                "6M",
                 "1Y"
             )
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 horizons.forEach { horizon ->
                     val isSelected = horizon == selectedHorizon
@@ -187,9 +189,16 @@ fun PortfolioHeroCard(
                         label = {
                             Text(
                                 text = horizon,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                maxLines = 1,
+                                softWrap = false,
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                             )
-                        }
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primary,
+                            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+                        )
                     )
                 }
             }

@@ -57,14 +57,16 @@ fun MainScreen(
         return
     }
 
-    // Never block portfolio deep-links or users who already synced a portfolio with mandatory salary onboarding
     val startDestination = remember(initialRoute) {
-        val hasSalary = (userConfigState?.annualSalary ?: 0.0) > 0.0
-        val isPortfolioDeepLink = initialRoute == "portfolio_detail"
-        if (!hasSalary && !isPortfolioDeepLink && snapshot == null) {
-            "onboarding"
+        if (!initialRoute.isNullOrBlank()) {
+            initialRoute
         } else {
-            "ticker"
+            val hasSalary = (userConfigState?.annualSalary ?: 0.0) > 0.0
+            if (!hasSalary && snapshot == null) {
+                "onboarding"
+            } else {
+                "ticker"
+            }
         }
     }
 

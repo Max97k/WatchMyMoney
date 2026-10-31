@@ -38,3 +38,5 @@ google-services.json
 *.zip
 .agents/
 archive/
+__pycache__/
+*.pyc

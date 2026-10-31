@@ -26,6 +26,7 @@ import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
 import com.watchmymoney.R
 import com.watchmymoney.data.UserConfig
+import java.util.Locale
 
 @Composable
 fun SettingsScreen(
@@ -65,7 +66,7 @@ fun SettingsScreen(
                     onClick = onEditSalaryClick,
                     label = { Text(text = stringResource(R.string.label_salary_prompt)) },
                     secondaryLabel = {
-                        val formattedSalary = userConfig.annualSalary.toLong().toString()
+                        val formattedSalary = String.format(Locale.US, "%,d", userConfig.annualSalary.toLong())
                         Text(text = "${userConfig.currencySymbol}$formattedSalary")
                     },
                     icon = {

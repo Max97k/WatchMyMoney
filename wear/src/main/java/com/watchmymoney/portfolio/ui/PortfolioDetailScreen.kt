@@ -46,6 +46,7 @@ import com.watchmymoney.model.WearSyncConstants
 import com.watchmymoney.portfolio.data.PortfolioRepository
 import java.text.DecimalFormat
 import java.util.Locale
+import kotlin.math.abs
 
 @Composable
 fun PortfolioDetailScreen(
@@ -221,12 +222,12 @@ fun PortfolioWatchHeroCard(
         }
     }
 
-    val sign = if (pnlAmount >= 0) "+" else ""
+    val sign = if (pnlAmount >= 0) "+" else "-"
     val isTw = snapshot.colorConvention == WearSyncConstants.COLOR_CONVENTION_TW
     val positiveColor = if (isTw) Color(0xFFEF5350) else Color(0xFF4CAF50)
     val negativeColor = if (isTw) Color(0xFF4CAF50) else Color(0xFFEF5350)
     val pnlColor = if (pnlAmount >= 0) positiveColor else negativeColor
-    val pnlStr = String.format(Locale.US, "%s%s%,.0f (%s%.1f%%)", sign, currSymbol, pnlAmount, sign, pnlPercent)
+    val pnlStr = String.format(Locale.US, "%s%s%,.0f (%s%.1f%%)", sign, currSymbol, abs(pnlAmount), sign, abs(pnlPercent))
 
     Card(
         onClick = onClick,
@@ -293,7 +294,7 @@ private fun HoldingCardItem(
     }
     val returnPercent = horizonStats.first
     val returnAmount = horizonStats.second
-    val sign = if (returnAmount >= 0) "+" else ""
+    val sign = if (returnAmount >= 0) "+" else "-"
 
     val isTw = colorConvention == WearSyncConstants.COLOR_CONVENTION_TW
     val positiveColor = if (isTw) Color(0xFFEF5350) else Color(0xFF4CAF50)
@@ -345,7 +346,7 @@ private fun HoldingCardItem(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Text(
-                    text = String.format(Locale.US, "%s%.1f%% (%s%,.0f)", sign, returnPercent, sign, returnAmount),
+                    text = String.format(Locale.US, "%s%.1f%% (%s%s%,.0f)", sign, abs(returnPercent), sign, baseSymbol, abs(returnAmount)),
                     style = MaterialTheme.typography.labelSmall,
                     color = returnColor,
                     fontWeight = FontWeight.Medium

@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -54,10 +55,9 @@ fun OnboardingScreen(
         mutableStateOf(if (initialSalary > 0) initialSalary.toLong().toString() else "")
     }
 
-    // Minimum 48x48dp touch target conforming to Wear OS Material 3 guidelines
     val buttonWidth = 48.dp
-    val buttonHeight = 48.dp
-    val spacing = 4.dp
+    val buttonHeight = 40.dp
+    val spacing = 3.dp
     val maxDigits = 10
 
     Box(
@@ -66,12 +66,12 @@ fun OnboardingScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         ScalingLazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxSize(),
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(spacing)
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            autoCentering = null,
+            contentPadding = PaddingValues(top = 28.dp, bottom = 24.dp, start = 4.dp, end = 4.dp)
         ) {
             // Display Area
             item {

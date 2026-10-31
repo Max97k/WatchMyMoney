@@ -66,23 +66,26 @@ fun PortfolioSettingsDialog(
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.SemiBold
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        currencies.forEach { curr ->
-                            val isSelected = curr == selectedCurrency
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clickable { selectedCurrency = curr }
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                RadioButton(
-                                    selected = isSelected,
-                                    onClick = { selectedCurrency = curr }
-                                )
-                                Text(text = curr, fontSize = 13.sp)
+                    currencies.chunked(3).forEach { rowCurrencies ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            rowCurrencies.forEach { curr ->
+                                val isSelected = curr == selectedCurrency
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable { selectedCurrency = curr }
+                                        .padding(vertical = 4.dp)
+                                ) {
+                                    RadioButton(
+                                        selected = isSelected,
+                                        onClick = { selectedCurrency = curr }
+                                    )
+                                    Text(text = curr, fontSize = 13.sp)
+                                }
                             }
                         }
                     }

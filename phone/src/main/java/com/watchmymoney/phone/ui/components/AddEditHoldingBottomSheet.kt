@@ -74,6 +74,8 @@ fun AddEditHoldingBottomSheet(
         }
     }
 
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState
@@ -111,7 +113,10 @@ fun AddEditHoldingBottomSheet(
                 )
 
                 OutlinedButton(
-                    onClick = { onVerifySymbol(symbol) },
+                    onClick = {
+                        focusManager.clearFocus()
+                        onVerifySymbol(symbol)
+                    },
                     enabled = symbol.isNotBlank() && !(quotePreview?.isLoading == true)
                 ) {
                     if (quotePreview?.isLoading == true) {
@@ -187,6 +192,7 @@ fun AddEditHoldingBottomSheet(
 
                 Button(
                     onClick = {
+                        focusManager.clearFocus()
                         val shares = sharesStr.toDoubleOrNull() ?: 0.0
                         val cost = costBasisStr.toDoubleOrNull() ?: 0.0
                         if (symbol.isNotBlank() && shares > 0.0) {

@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
@@ -11,7 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "com.watchmymoney"
-        minSdk = 37 // 僅支援 Wear OS 7.0 (Android 17)
+        minSdk = 30
         targetSdk = 37
         versionCode = 6
         versionName = "2.0.0-wearos7"

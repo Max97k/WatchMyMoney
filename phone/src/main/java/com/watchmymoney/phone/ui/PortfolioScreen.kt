@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -274,26 +275,20 @@ fun HoldingCard(
                     }
                 }
 
-                Text(
-                    text = holding.name,
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.outline
-                )
-
-                Spacer(modifier = Modifier.height(6.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val livePriceInfo = if (snapshotItem != null) {
-                        " • Now ${holding.currency} ${formatter.format(snapshotItem.nativeCurrentPrice)}"
-                    } else ""
                     Text(
-                        text = "$sharesText sh @ ${holding.currency} ${formatter.format(holding.costBasis)}$livePriceInfo",
+                        text = holding.name,
                         fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.outline,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 8.dp)
                     )
 
                     if (snapshotItem != null) {
@@ -322,15 +317,26 @@ fun HoldingCard(
                         } else {
                             Color(0xFFEF4444)
                         }
-                        val sign = if (isPos) "+" else ""
+                        val sign = if (isPos) "+" else "-"
                         Text(
-                            text = "$sign${percentFmt.format(retPercent)}% ($sign$baseSym${formatter.format(retAmount)})",
+                            text = "$sign${percentFmt.format(kotlin.math.abs(retPercent))}% ($sign$baseSym${formatter.format(kotlin.math.abs(retAmount))})",
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isPos) posColor else negColor
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                val livePriceInfo = if (snapshotItem != null) {
+                    " • Now ${holding.currency} ${formatter.format(snapshotItem.nativeCurrentPrice)}"
+                } else ""
+                Text(
+                    text = "$sharesText sh @ ${holding.currency} ${formatter.format(holding.costBasis)}$livePriceInfo",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             IconButton(onClick = onEdit) {
