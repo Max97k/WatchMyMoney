@@ -62,6 +62,15 @@ def capture_and_convert(raw_name, final_name):
     print(f"[OK] Generated: {final_name}")
 
 def run():
+    print("--- 0. Setup Wear OS 454x454 display & install wear APK ---")
+    adb_cmd(["shell", "wm", "dismiss-keyguard"])
+    adb_cmd(["shell", "input", "keyevent", "82"])
+    adb_cmd(["shell", "input", "keyevent", "4"])
+    adb_cmd(["shell", "input", "keyevent", "3"])
+    adb_cmd(["shell", "wm size 454x454; wm density 320; pm disable-user com.google.android.apps.nexuslauncher"])
+    adb_cmd(["install", "-r", "-d", r"C:\Users\b\WatchMyMoney\wear\build\outputs\apk\debug\wear-debug.apk"])
+    time.sleep(1)
+
     print("--- 1. Launch Ticker with sample portfolio ---")
     adb_cmd(["shell", "am", "start", "-S", "-n", "com.watchmymoney/.MainActivity", "--ez", "mock_sample_portfolio", "true"])
     wait_for_ui_text("$9,312", timeout_sec=12)
@@ -86,21 +95,16 @@ def run():
     wait_for_ui_text("2330.TW", timeout_sec=5)
     capture_and_convert("raw_03_holdings.png", "03_wear_round_holdings_stocks.png")
     
-    print("--- 4. Scroll back to top & Tap Edit to open Settings ---")
-    for _ in range(3):
-        adb_cmd(["shell", "input", "swipe", "227", "100", "227", "420", "300"])
-        time.sleep(0.4)
-    wait_for_ui_text("You earned", timeout_sec=5)
-    # Tap Edit button at [171, 275]
-    adb_cmd(["shell", "input", "tap", "171", "275"])
-    wait_for_ui_text("Settings", timeout_sec=5)
-    time.sleep(0.5)
+    print("--- 4. Open Settings ---")
+    adb_cmd(["shell", "am", "start", "-S", "-n", "com.watchmymoney/.MainActivity", "--es", "route", "settings"])
+    wait_for_ui_text("Settings", timeout_sec=8)
+    time.sleep(0.8)
     capture_and_convert("raw_04_settings.png", "04_wear_round_settings.png")
     
-    print("--- 5. Tap Annual Salary in Settings to open Onboarding Numpad ---")
-    adb_cmd(["shell", "input", "tap", "227", "230"])
-    wait_for_ui_text("Confirm", timeout_sec=5)
-    time.sleep(0.5)
+    print("--- 5. Open Onboarding Numpad ---")
+    adb_cmd(["shell", "am", "start", "-S", "-n", "com.watchmymoney/.MainActivity", "--es", "route", "onboarding"])
+    wait_for_ui_text("1", timeout_sec=8)
+    time.sleep(0.8)
     capture_and_convert("raw_05_onboarding.png", "05_wear_round_onboarding.png")
 
 if __name__ == "__main__":

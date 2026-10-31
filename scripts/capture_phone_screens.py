@@ -66,6 +66,9 @@ def capture_phone(filename):
 
 def run():
     print("--- Resetting display to 1080x2400 phone resolution & installing phone APK ---")
+    adb_cmd(["shell", "wm", "dismiss-keyguard"])
+    adb_cmd(["shell", "input", "keyevent", "82"])
+    adb_cmd(["shell", "input", "keyevent", "4"])
     adb_cmd(["shell", "wm size reset; wm density reset; pm enable com.google.android.apps.nexuslauncher"])
     adb_cmd(["install", "-r", "-d", r"C:\Users\b\WatchMyMoney\phone\build\outputs\apk\debug\phone-debug.apk"])
     adb_cmd(["shell", "pm", "clear", "com.watchmymoney"])

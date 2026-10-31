@@ -17,6 +17,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.dynamicColorScheme
+import com.watchmymoney.data.SalaryRepository
+import com.watchmymoney.data.dataStore
 import com.watchmymoney.model.HoldingItemSnapshotDto
 import com.watchmymoney.model.HorizonStatsDto
 import com.watchmymoney.model.PortfolioSnapshotDto
@@ -72,6 +74,8 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val repo = PortfolioRepository.getInstance(applicationContext)
                 repo.saveSnapshot(createSampleSnapshot())
+                val salaryRepo = SalaryRepository(applicationContext.dataStore)
+                salaryRepo.updateConfig(annualSalary = 1200000.0)
             }
         }
 
