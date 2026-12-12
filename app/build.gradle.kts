@@ -2,7 +2,13 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.spotless)
+    alias(libs.plugins.licensee)
+    alias(libs.plugins.cyclonedx.bom)
 }
+
+group = "com.max97k"
+version = "2.0.0-wearos7"
 
 android {
     namespace = "com.watchmymoney"
@@ -131,4 +137,45 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+
+spotless {
+    kotlin {
+        target("src/**/*.kt")
+        licenseHeaderFile(rootProject.file("spotless/copyright.kt"))
+    }
+}
+
+licensee {
+    allow("Apache-2.0")
+    bundleAndroidAsset = true
+}
+
+tasks.named<org.cyclonedx.gradle.CycloneDxTask>("cyclonedxBom") {
+    includeConfigs.set(listOf("releaseRuntimeClasspath"))
+    projectType.set("application")
+    componentName.set("watchmymoney")
+    componentVersion.set(android.defaultConfig.versionName)
+    includeLicenseText.set(false)
+    destination.set(layout.buildDirectory.dir("reports").get().asFile)
+    outputName.set("sbom")
+    outputFormat.set("json")
+    setOrganizationalEntity { org ->
+        org.name = "Max97k"
+        org.urls = listOf("https://github.com/Max97k/WatchMyMoney")
+    }
+    setLicenseChoice { choice ->
+        choice.addLicense(
+            org.cyclonedx.model.License().apply {
+                id = "MIT"
+                url = "https://opensource.org/licenses/MIT"
+                setLicenseText(
+                    org.cyclonedx.model.AttachmentText().apply {
+                        contentType = "text/plain"
+                        text = rootProject.file("LICENSE").readText()
+                    }
+                )
+            }
+        )
+    }
 }
