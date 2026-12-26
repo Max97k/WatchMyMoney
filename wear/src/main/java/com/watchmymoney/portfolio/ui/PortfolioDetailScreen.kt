@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,19 +30,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.ScalingLazyListScope
-import androidx.wear.compose.foundation.lazy.ScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnScope
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
 import androidx.wear.compose.foundation.lazy.items
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Card
 import androidx.wear.compose.material3.CardDefaults
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.ListHeader
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScrollIndicator
+import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
+import androidx.wear.compose.material3.lazy.TransformationSpec
+import androidx.wear.compose.material3.lazy.rememberTransformationSpec
+import androidx.wear.compose.material3.lazy.transformedHeight
 import com.watchmymoney.R
 import com.watchmymoney.logic.TimeProvider
 import com.watchmymoney.model.HoldingItemSnapshotDto
@@ -55,7 +59,8 @@ import kotlin.math.abs
 @Composable
 fun PortfolioDetailScreen(
     snapshot: PortfolioSnapshotDto?,
-    listState: ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    listState: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
+    contentPadding: PaddingValues = PaddingValues(top = 28.dp, bottom = 36.dp, start = 10.dp, end = 10.dp)
 ) {
     val defaultHorizon = remember(snapshot?.preferredMetric, snapshot?.totalCostBasis) {
         if (snapshot?.preferredMetric == WearSyncConstants.METRIC_TOTAL && (snapshot.totalCostBasis > 0.0)) {
@@ -65,23 +70,24 @@ fun PortfolioDetailScreen(
         }
     }
     var selectedHorizon by remember(defaultHorizon) { mutableStateOf(defaultHorizon) }
+    val transformationSpec = rememberTransformationSpec()
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        ScalingLazyColumn(
+        TransformingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
-            autoCentering = null,
-            contentPadding = PaddingValues(top = 28.dp, bottom = 36.dp, start = 10.dp, end = 10.dp),
+            contentPadding = contentPadding,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             portfolioDashboardItems(
                 snapshot = snapshot,
                 selectedHorizon = selectedHorizon,
+                transformationSpec = transformationSpec,
                 onCycleHorizon = {
                     val idx = WearSyncConstants.HORIZONS.indexOf(selectedHorizon)
                     val nextIdx = if (idx >= 0) (idx + 1) % WearSyncConstants.HORIZONS.size else 0
@@ -89,21 +95,25 @@ fun PortfolioDetailScreen(
                 }
             )
         }
-
-        ScrollIndicator(
-            state = listState,
-            modifier = Modifier.align(Alignment.CenterEnd)
-        )
     }
 }
 
-fun ScalingLazyListScope.portfolioDashboardItems(
+fun TransformingLazyColumnScope.portfolioDashboardItems(
     snapshot: PortfolioSnapshotDto?,
     selectedHorizon: String,
+    transformationSpec: TransformationSpec? = null,
     onCycleHorizon: () -> Unit
 ) {
     item(key = "portfolio_header") {
-        ListHeader {
+        val headerModifier = if (transformationSpec != null) {
+            Modifier.transformedHeight(this, transformationSpec)
+        } else {
+            Modifier
+        }
+        ListHeader(
+            modifier = headerModifier,
+            transformation = transformationSpec?.let { SurfaceTransformation(it) }
+        ) {
             Text(
                 text = stringResource(R.string.title_portfolio),
                 style = MaterialTheme.typography.labelMedium,
@@ -114,9 +124,13 @@ fun ScalingLazyListScope.portfolioDashboardItems(
 
     if (snapshot == null || (snapshot.items.isEmpty() && snapshot.totalValue <= 0.0)) {
         item(key = "portfolio_empty") {
+            val cardModifier = Modifier
+                .fillMaxWidth()
+                .let { if (transformationSpec != null) it.transformedHeight(this, transformationSpec) else it }
             Card(
                 onClick = {},
-                modifier = Modifier.fillMaxWidth(),
+                modifier = cardModifier,
+                transformation = transformationSpec?.let { SurfaceTransformation(it) },
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
@@ -148,20 +162,28 @@ fun ScalingLazyListScope.portfolioDashboardItems(
 
     // Portfolio Hero Card
     item(key = "portfolio_hero") {
+        val cardModifier = Modifier
+            .fillMaxWidth()
+            .let { if (transformationSpec != null) it.transformedHeight(this, transformationSpec) else it }
         PortfolioWatchHeroCard(
             snapshot = snapshot,
             selectedHorizon = selectedHorizon,
+            modifier = cardModifier,
+            transformation = transformationSpec?.let { SurfaceTransformation(it) },
             onClick = onCycleHorizon
         )
     }
 
-    // 48dp Accessible Horizon Cycle Button (Concise label without ellipsis truncation)
+    // 48dp Accessible Horizon Cycle Button
     item(key = "portfolio_horizon_button") {
+        val btnModifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .let { if (transformationSpec != null) it.transformedHeight(this, transformationSpec) else it }
         FilledTonalButton(
             onClick = onCycleHorizon,
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(44.dp),
+            modifier = btnModifier,
+            transformation = transformationSpec?.let { SurfaceTransformation(it) },
             label = {
                 Text(
                     text = stringResource(R.string.portfolio_cycle_horizon, selectedHorizon),
@@ -190,11 +212,16 @@ fun ScalingLazyListScope.portfolioDashboardItems(
 
     // Individual Holding Cards
     items(snapshot.items, key = { "holding_${it.symbol}" }) { item ->
+        val cardModifier = Modifier
+            .fillMaxWidth()
+            .let { if (transformationSpec != null) it.transformedHeight(this, transformationSpec) else it }
         HoldingCardItem(
             item = item,
             selectedHorizon = selectedHorizon,
             baseCurrency = snapshot.baseCurrency,
             colorConvention = snapshot.colorConvention,
+            modifier = cardModifier,
+            transformation = transformationSpec?.let { SurfaceTransformation(it) },
             onClick = onCycleHorizon
         )
     }
@@ -204,6 +231,8 @@ fun ScalingLazyListScope.portfolioDashboardItems(
 fun PortfolioWatchHeroCard(
     snapshot: PortfolioSnapshotDto,
     selectedHorizon: String,
+    modifier: Modifier = Modifier,
+    transformation: SurfaceTransformation? = null,
     onClick: () -> Unit
 ) {
     val currSymbol = WearSyncConstants.currencySymbolFor(snapshot.baseCurrency)
@@ -234,7 +263,8 @@ fun PortfolioWatchHeroCard(
 
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
+        transformation = transformation,
         shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -284,6 +314,8 @@ private fun HoldingCardItem(
     selectedHorizon: String,
     baseCurrency: String,
     colorConvention: String,
+    modifier: Modifier = Modifier,
+    transformation: SurfaceTransformation? = null,
     onClick: () -> Unit
 ) {
     val horizonStats = when (selectedHorizon) {
@@ -315,7 +347,8 @@ private fun HoldingCardItem(
 
     Card(
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
+        transformation = transformation,
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -350,7 +383,7 @@ private fun HoldingCardItem(
                     softWrap = false
                 )
             }
-            // Row 2: Shares & Price on left, Single-line Return Pill on right (prevents 3-line wrapping)
+            // Row 2: Shares & Price on left, Single-line Return Pill on right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

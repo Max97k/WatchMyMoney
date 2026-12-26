@@ -64,7 +64,7 @@ fun TickerScreen(
 ) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val lifecycleState by lifecycleOwner.lifecycle.currentStateAsState()
-    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    val isResumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
 
     var earnedAmount by remember { mutableDoubleStateOf(0.0) }
     var dailyProgress by remember { mutableFloatStateOf(0f) }
@@ -280,7 +280,7 @@ private fun TickerContentColumn(
         ) {
             FilledTonalIconButton(
                 onClick = onEditClick,
-                modifier = Modifier.size(44.dp),
+                modifier = Modifier.size(48.dp),
                 shapes = IconButtonDefaults.animatedShapes()
             ) {
                 Icon(
@@ -292,7 +292,7 @@ private fun TickerContentColumn(
             if (onPortfolioClick != null) {
                 FilledTonalIconButton(
                     onClick = onPortfolioClick,
-                    modifier = Modifier.size(44.dp),
+                    modifier = Modifier.size(48.dp),
                     shapes = IconButtonDefaults.animatedShapes()
                 ) {
                     Icon(

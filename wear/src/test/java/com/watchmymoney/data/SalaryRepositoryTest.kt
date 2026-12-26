@@ -1,27 +1,31 @@
 package com.watchmymoney.data
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class SalaryRepositoryTest {
 
-    @get:Rule
-    val tempFolder = TemporaryFolder()
-
-    private val dataStore by lazy {
-        PreferenceDataStoreFactory.create(
-            produceFile = { tempFolder.newFile("test_settings.preferences_pb") }
-        )
+    // shortcut: Windows JVM FileStorage.renameTo fails on overwrite (b/203087070); use in-memory DataStore for repo unit tests.
+    private fun createDataStore(): DataStore<Preferences> = object : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        private val mutex = Mutex()
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            mutex.withLock { transform(state.value).also { state.value = it } }
     }
 
     @Test
     fun testDefaultValues() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         val config = repository.userConfig.first()
         assertEquals(0.0, config.annualSalary, 0.0)
         assertEquals("$", config.currencySymbol)
@@ -30,7 +34,7 @@ class SalaryRepositoryTest {
 
     @Test
     fun testUpdateAnnualSalary() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         repository.updateAnnualSalary(120000.0)
         val config = repository.userConfig.first()
         assertEquals(120000.0, config.annualSalary, 0.0)
@@ -38,7 +42,7 @@ class SalaryRepositoryTest {
 
     @Test
     fun testUpdateCurrencySymbol() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         repository.updateCurrencySymbol("€")
         val config = repository.userConfig.first()
         assertEquals("€", config.currencySymbol)
@@ -46,7 +50,7 @@ class SalaryRepositoryTest {
 
     @Test
     fun testUpdateResetHour() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         repository.updateResetHour(8)
         val config = repository.userConfig.first()
         assertEquals(8, config.resetHour)
@@ -54,7 +58,7 @@ class SalaryRepositoryTest {
 
     @Test
     fun testUpdateConfigBulk() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         repository.updateConfig(
             annualSalary = 75000.0,
             currencySymbol = "£",
@@ -68,7 +72,7 @@ class SalaryRepositoryTest {
 
     @Test
     fun testUpdateConfigPartial() = runTest {
-        val repository = SalaryRepository(dataStore)
+        val repository = SalaryRepository(createDataStore())
         // Set initial values
         repository.updateConfig(
             annualSalary = 50000.0,

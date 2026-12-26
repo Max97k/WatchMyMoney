@@ -21,6 +21,9 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
         val tapIntent = getTapIntent()
+        val monochromeIcon = MonochromaticImage.Builder(
+            Icon.createWithResource(this, R.drawable.ic_complication)
+        ).build()
         return when (type) {
             ComplicationType.SHORT_TEXT -> {
                 ShortTextComplicationData.Builder(
@@ -28,6 +31,7 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
                     contentDescription = PlainComplicationText.Builder("Portfolio P&L").build()
                 )
                     .setTitle(PlainComplicationText.Builder("P&L").build())
+                    .setMonochromaticImage(monochromeIcon)
                     .setTapAction(tapIntent)
                     .build()
             }
@@ -40,6 +44,7 @@ class PortfolioComplicationService : SuspendingComplicationDataSourceService() {
                 )
                     .setText(PlainComplicationText.Builder("+2.5%").build())
                     .setTitle(PlainComplicationText.Builder("P&L").build())
+                    .setMonochromaticImage(monochromeIcon)
                     .setTapAction(tapIntent)
                     .build()
             }

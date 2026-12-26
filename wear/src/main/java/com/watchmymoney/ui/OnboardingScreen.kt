@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -27,15 +27,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.wear.compose.foundation.lazy.ScalingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberScalingLazyListState
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
+import androidx.wear.compose.foundation.lazy.TransformingLazyColumnState
+import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.FilledIconButton
 import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.FilledTonalIconButton
 import androidx.wear.compose.material3.Icon
 import androidx.wear.compose.material3.IconButtonDefaults
 import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScrollIndicator
 import androidx.wear.compose.material3.Text
 import androidx.wear.compose.material3.TextButton
 import androidx.wear.compose.material3.TextButtonDefaults
@@ -47,14 +47,15 @@ fun OnboardingScreen(
     currencySymbol: String = "$",
     onSalarySet: (Double) -> Unit,
     onCancel: (() -> Unit)? = null,
-    listState: androidx.wear.compose.foundation.lazy.ScalingLazyListState = rememberScalingLazyListState(initialCenterItemIndex = 0)
+    listState: TransformingLazyColumnState = rememberTransformingLazyColumnState(),
+    contentPadding: PaddingValues = PaddingValues(top = 22.dp, bottom = 28.dp, start = 8.dp, end = 8.dp)
 ) {
     var inputString by rememberSaveable {
         mutableStateOf(if (initialSalary > 0) initialSalary.toLong().toString() else "")
     }
 
-    val buttonWidth = 44.dp
-    val buttonHeight = 34.dp
+    val buttonWidth = 48.dp
+    val buttonHeight = 48.dp
     val spacing = 2.dp
     val maxDigits = 10
 
@@ -63,13 +64,12 @@ fun OnboardingScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
-        ScalingLazyColumn(
+        TransformingLazyColumn(
             modifier = Modifier.fillMaxSize(),
             state = listState,
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(spacing),
-            autoCentering = null,
-            contentPadding = PaddingValues(top = 22.dp, bottom = 28.dp, start = 8.dp, end = 8.dp)
+            contentPadding = contentPadding
         ) {
             // Display Area
             item {
@@ -191,7 +191,7 @@ fun OnboardingScreen(
                         onClick = onCancel,
                         modifier = Modifier
                             .fillMaxWidth(0.75f)
-                            .height(36.dp)
+                            .heightIn(min = 48.dp)
                             .padding(top = 4.dp),
                         label = {
                             Text(text = stringResource(R.string.action_cancel))
@@ -207,12 +207,6 @@ fun OnboardingScreen(
                 }
             }
         }
-
-        // Material 3 ScrollIndicator
-        ScrollIndicator(
-            state = listState,
-            modifier = Modifier.align(Alignment.CenterEnd)
-        )
     }
 }
 

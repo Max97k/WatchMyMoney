@@ -1,28 +1,32 @@
 package com.watchmymoney.portfolio
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.emptyPreferences
 import com.watchmymoney.model.HoldingItemSnapshotDto
 import com.watchmymoney.model.HorizonStatsDto
 import com.watchmymoney.model.PortfolioSnapshotDto
 import com.watchmymoney.portfolio.data.PortfolioRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
-import org.junit.Rule
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
 
 class PortfolioRepositoryTest {
 
-    @get:Rule
-    val tempFolder = TemporaryFolder()
-
-    private val dataStore by lazy {
-        PreferenceDataStoreFactory.create(
-            produceFile = { tempFolder.newFile("test_portfolio.preferences_pb") }
-        )
+    // shortcut: Windows JVM FileStorage.renameTo fails on overwrite (b/203087070); use in-memory DataStore for repo unit tests.
+    private fun createDataStore(): DataStore<Preferences> = object : DataStore<Preferences> {
+        private val state = MutableStateFlow(emptyPreferences())
+        private val mutex = Mutex()
+        override val data: Flow<Preferences> = state
+        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences =
+            mutex.withLock { transform(state.value).also { state.value = it } }
     }
 
     private val sampleSnapshot = PortfolioSnapshotDto(
@@ -51,14 +55,14 @@ class PortfolioRepositoryTest {
 
     @Test
     fun testDefaultSnapshotIsNull() = runTest {
-        val repository = PortfolioRepository(dataStore)
+        val repository = PortfolioRepository(createDataStore())
         val snapshot = repository.getSnapshot()
         assertNull(snapshot)
     }
 
     @Test
     fun testSaveAndRetrieveSnapshot() = runTest {
-        val repository = PortfolioRepository(dataStore)
+        val repository = PortfolioRepository(createDataStore())
         repository.saveSnapshot(sampleSnapshot)
 
         val retrieved = repository.getSnapshot()
@@ -73,7 +77,7 @@ class PortfolioRepositoryTest {
 
     @Test
     fun testCorruptJsonReturnsNull() = runTest {
-        val repository = PortfolioRepository(dataStore)
+        val repository = PortfolioRepository(createDataStore())
         repository.saveSnapshotJson("{invalid_json: true}")
 
         val retrieved = repository.snapshotFlow.first()
@@ -82,7 +86,7 @@ class PortfolioRepositoryTest {
 
     @Test
     fun testClearSnapshot() = runTest {
-        val repository = PortfolioRepository(dataStore)
+        val repository = PortfolioRepository(createDataStore())
         repository.saveSnapshot(sampleSnapshot)
         assertNotNull(repository.getSnapshot())
 
@@ -92,7 +96,7 @@ class PortfolioRepositoryTest {
 
     @Test
     fun testFormatRelativeTime() {
-        val repository = PortfolioRepository(dataStore)
+        val repository = PortfolioRepository(createDataStore())
         val now = 10_000_000L
 
         // 30 seconds ago

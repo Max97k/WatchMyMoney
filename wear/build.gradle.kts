@@ -1,6 +1,5 @@
 ﻿plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
@@ -13,8 +12,8 @@ android {
         applicationId = "com.watchmymoney"
         minSdk = 30
         targetSdk = 37
-        versionCode = 6
-        versionName = "2.0.0-wearos7"
+        versionCode = 7
+        versionName = "2.1.0"
         vectorDrawables {
             useSupportLibrary = true
         }
@@ -37,11 +36,9 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
@@ -61,44 +58,6 @@ android {
     }
 }
 
-val isTestExecution = gradle.startParameter.taskNames.any { it.contains("test", ignoreCase = true) }
-
-tasks.matching { it.name.contains("AarMetadata") || it.name == "testReleaseUnitTest" }.configureEach {
-    enabled = false
-}
-
-tasks.matching { it.name == "processDebugManifest" || it.name == "processReleaseManifest" }.configureEach {
-    inputs.property("isTestExecution", isTestExecution)
-    doLast {
-        if (isTestExecution) {
-            val variant = if (name.contains("Release")) "release" else "debug"
-            val manifestFile = layout.buildDirectory.file("intermediates/merged_manifests/$variant/$name/AndroidManifest.xml").get().asFile
-            if (manifestFile.exists()) {
-                val content = manifestFile.readText()
-                manifestFile.writeText(content.replace("android:minSdkVersion=\"37\"", "android:minSdkVersion=\"34\""))
-            }
-        }
-    }
-}
-
-tasks.matching { it.name == "processDebugManifestForPackage" || it.name == "processReleaseManifestForPackage" }.configureEach {
-    inputs.property("isTestExecution", isTestExecution)
-    doLast {
-        if (isTestExecution) {
-            val variant = if (name.contains("Release")) "release" else "debug"
-            val manifestFile = layout.buildDirectory.file("intermediates/packaged_manifests/$variant/$name/AndroidManifest.xml").get().asFile
-            if (manifestFile.exists()) {
-                val content = manifestFile.readText()
-                manifestFile.writeText(content.replace("android:minSdkVersion=\"37\"", "android:minSdkVersion=\"34\""))
-            }
-        }
-    }
-}
-
-tasks.matching { it.name == "processDebugResources" }.configureEach {
-    inputs.property("isTestExecution", isTestExecution)
-}
-
 dependencies {
     implementation(project(":core-model"))
     implementation(libs.androidx.core.ktx)
@@ -109,7 +68,7 @@ dependencies {
     implementation(libs.kotlinx.serialization.json)
     
     // Compose for Wear OS Material 3
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation(platform("androidx.compose:compose-bom:2025.12.00"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.wear.compose.material3)
     implementation(libs.androidx.wear.compose.foundation)
@@ -124,7 +83,8 @@ dependencies {
     implementation(libs.androidx.watchface.complications.data.source.ktx)
     implementation(libs.androidx.wear.tiles)
     implementation(libs.androidx.wear.protolayout)
-    implementation(libs.androidx.wear.protolayout.material)
+    implementation(libs.androidx.wear.protolayout.material3)
+    implementation(libs.kotlinx.coroutines.guava)
     implementation(libs.androidx.concurrent.futures)
     
     // DataStore Preferences

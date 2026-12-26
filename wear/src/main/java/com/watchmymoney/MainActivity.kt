@@ -1,13 +1,10 @@
 package com.watchmymoney
 
 import android.content.Intent
-import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
@@ -44,16 +41,10 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val dynamicColors = dynamicColorScheme(LocalContext.current)
-            val currentConfig = LocalConfiguration.current
-            val roundConfig = Configuration(currentConfig).apply {
-                screenLayout = (screenLayout and Configuration.SCREENLAYOUT_ROUND_MASK.inv()) or Configuration.SCREENLAYOUT_ROUND_YES
-            }
-            CompositionLocalProvider(LocalConfiguration provides roundConfig) {
-                MaterialTheme(
-                    colorScheme = dynamicColors ?: ColorScheme()
-                ) {
-                    MainScreen(initialRoute = deepLinkRoute.value)
-                }
+            MaterialTheme(
+                colorScheme = dynamicColors ?: ColorScheme()
+            ) {
+                MainScreen(initialRoute = deepLinkRoute.value)
             }
         }
     }
@@ -70,20 +61,22 @@ class MainActivity : ComponentActivity() {
             deepLinkRoute.value = route
         }
 
-        if (intent?.getBooleanExtra("mock_sample_portfolio", false) == true) {
-            lifecycleScope.launch {
-                val repo = PortfolioRepository.getInstance(applicationContext)
-                repo.saveSnapshot(createSampleSnapshot())
-                val salaryRepo = SalaryRepository(applicationContext.dataStore)
-                salaryRepo.updateConfig(annualSalary = 1200000.0)
+        if (BuildConfig.DEBUG) {
+            if (intent?.getBooleanExtra("mock_sample_portfolio", false) == true) {
+                lifecycleScope.launch {
+                    val repo = PortfolioRepository.getInstance(applicationContext)
+                    repo.saveSnapshot(createSampleSnapshot())
+                    val salaryRepo = SalaryRepository(applicationContext.dataStore)
+                    salaryRepo.updateConfig(annualSalary = 1200000.0)
+                }
             }
-        }
 
-        val mockJson = intent?.getStringExtra("mock_snapshot_json")
-        if (!mockJson.isNullOrBlank()) {
-            lifecycleScope.launch {
-                val repo = PortfolioRepository.getInstance(applicationContext)
-                repo.saveSnapshotJson(mockJson)
+            val mockJson = intent?.getStringExtra("mock_snapshot_json")
+            if (!mockJson.isNullOrBlank()) {
+                lifecycleScope.launch {
+                    val repo = PortfolioRepository.getInstance(applicationContext)
+                    repo.saveSnapshotJson(mockJson)
+                }
             }
         }
     }

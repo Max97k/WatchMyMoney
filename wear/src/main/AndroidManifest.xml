@@ -61,7 +61,7 @@
                 android:value="SHORT_TEXT,RANGED_VALUE" />
             <meta-data
                 android:name="android.support.wearable.complications.UPDATE_PERIOD_SECONDS"
-                android:value="300" />
+                android:value="0" />
         </service>
 
         <!-- Portfolio Tile Service -->

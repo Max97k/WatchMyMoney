@@ -9,7 +9,7 @@ on:
       track:
         description: 'Target track (internalsharing, wear:internal, wear:beta, wear:production)'
         required: true
-        default: 'internalsharing'
+        default: 'wear:internal'
         type: choice
         options:
           - internalsharing
@@ -89,7 +89,7 @@ jobs:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
           packageName: com.watchmymoney
           releaseFiles: ${{ steps.sign_app.outputs.signedReleaseFile }}
-          track: ${{ github.event.inputs.track || 'internalsharing' }}
+          track: ${{ github.event.inputs.track || 'wear:internal' }}
 
       - name: Display Internal App Sharing URL
         if: ${{ steps.play_upload.outputs.internalSharingDownloadUrl != '' }}
