@@ -12,7 +12,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Wear%20OS-4285F4?style=flat-square&logo=android)](#)
 [![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin)](#)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
+[![License: All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-red.svg?style=flat-square)](LICENSE)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)](#)
 [![Version](https://img.shields.io/badge/version-1.2.0-blue?style=flat-square)](#)
 
@@ -144,4 +144,4 @@ Please see our [CONTRIBUTING.md](CONTRIBUTING.md) file for detailed instructions
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+Copyright (c) 2026 Max97k. All rights reserved. See the [LICENSE](LICENSE) file for details.

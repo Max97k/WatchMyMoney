@@ -12,7 +12,7 @@
 
 [![Platform](https://img.shields.io/badge/Platform-Wear%20OS-4285F4?style=flat-square&logo=android)](#)
 [![Language](https://img.shields.io/badge/Language-Kotlin-7F52FF?style=flat-square&logo=kotlin)](#)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
+[![授權：All Rights Reserved](https://img.shields.io/badge/License-All_Rights_Reserved-red.svg?style=flat-square)](LICENSE)
 [![Build Status](https://img.shields.io/badge/build-passing-brightgreen?style=flat-square)](#)
 [![Version](https://img.shields.io/badge/version-1.2.0-blue?style=flat-square)](#)
 
@@ -136,7 +136,7 @@ val earned = msPassedToday * ratePerMillisecond
 
 ## 參與貢獻
 
-我們非常歡迎開源社群的貢獻！無論是修復 Bug、完善文件，或是提出新功能，您的協助對我們來說都彌足珍貴。
+我們非常歡迎社群的回饋與建議！無論是修復 Bug、完善文件，或是提出新功能，您的協助對我們來說都彌足珍貴。
 
 請參閱 [CONTRIBUTING.md](CONTRIBUTING.md) 以獲取有關如何提交 Pull Request、程式碼規範與行為準則的詳細說明。
 
@@ -144,4 +144,4 @@ val earned = msPassedToday * ratePerMillisecond
 
 ## 授權條款
 
-本專案採用 MIT 授權條款 - 詳情請參閱 [LICENSE](LICENSE) 檔案。
+Copyright (c) 2026 Max97k. 保留所有權利 (All Rights Reserved) - 詳情請參閱 [LICENSE](LICENSE) 檔案。

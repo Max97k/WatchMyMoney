@@ -1,6 +1,6 @@
 # Contributing to WatchMyMoney
 
-First off, thank you for considering contributing to WatchMyMoney! It's people like you that make open-source projects great. 
+First off, thank you for considering contributing to WatchMyMoney! It's people like you that make projects great. 
 
 The following is a set of guidelines for contributing to WatchMyMoney and its packages, which are hosted in the WatchMyMoney Organization on GitHub. These are mostly guidelines, not rules. Use your best judgment, and feel free to propose changes to this document in a pull request.
 
